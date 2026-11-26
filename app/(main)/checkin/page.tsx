@@ -78,7 +78,7 @@ export default async function CheckinPage({ searchParams }: { searchParams: Prom
 
             <section className="grid gap-5 lg:grid-cols-2">
               {meals.map(({ type, label, icon: Icon, checkin }) => (
-                <Card key={type} className={checkin ? "border-green-200 bg-green-50/80" : "border-amber-200 bg-amber-50/70"}>
+                <Card key={type} data-meal={type} className={checkin ? "border-green-200 bg-green-50/80" : "border-amber-200 bg-amber-50/70"}>
                   <div className="mb-4 flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
                       <span className={`flex size-11 items-center justify-center rounded-2xl ${checkin ? "bg-green-600 text-white" : "bg-white text-nailong-deep"}`}>
@@ -183,7 +183,7 @@ export default async function CheckinPage({ searchParams }: { searchParams: Prom
 
       <section className="grid gap-5 lg:grid-cols-2">
         {meals.map(({ type, checkin, reward, icon: Icon, hint, window }) => (
-          <Card key={type} className={checkin ? "border-green-200 bg-green-50/80" : "overflow-hidden"}>
+          <Card key={type} data-meal={type} className={checkin ? "border-green-200 bg-green-50/80" : "overflow-hidden"}>
             <div className="mb-4 flex items-center justify-between">
               <div className="flex min-w-0 items-center gap-3"><span className={`flex size-11 shrink-0 items-center justify-center rounded-2xl ${checkin ? "bg-green-600 text-white" : "bg-amber-100 text-nailong-deep"}`}><Icon className="size-5" /></span><div className="min-w-0"><h2 className="text-lg font-black text-brown">{window.label}</h2><p className="text-xs font-semibold leading-5 text-nailong-deep">{window.timeLabel} · {window.isMakeup && !checkin ? `补签 +${makeupReward(reward, todayMakeups)}` : `准时奖励 +${reward}`}</p></div></div>
               {checkin && <span className="flex shrink-0 items-center gap-1 rounded-full bg-white px-3 py-1 text-xs font-bold text-green-700"><Check className="size-3.5" />{checkin.checkin_kind === "makeup" ? "已补签" : "已完成"}</span>}

@@ -15,5 +15,8 @@ const items = [
 
 export function FeatureDock({ admin = false, today }: { admin?: boolean; today: string }) {
   const pathname = usePathname();
-  return <nav className="feature-dock page-shell" aria-label="小屋所有功能">{items.filter(([href]) => !admin || (href !== "/shop" && href !== "/wallet")).map(([href, label, Icon]) => <Link key={href} href={href === "/daily/today" ? `/daily/${today}` : href} aria-current={pathname === href || (href === "/daily/today" && pathname.startsWith("/daily/")) ? "page" : undefined}><Icon size={19} strokeWidth={1.7} /><span>{label}</span></Link>)}</nav>;
+  return <nav className="feature-dock page-shell" aria-label="小屋所有功能">{items.filter(([href]) => !admin || (href !== "/shop" && href !== "/wallet")).map(([href, label, Icon]) => {
+    const feature = href === "/#mood" ? "mood" : href.split("/")[1];
+    return <Link key={href} href={href === "/daily/today" ? `/daily/${today}` : href} data-entry={`dock-${feature}`} data-journey={feature} transitionTypes={["nav-forward"]} aria-current={pathname === href || (href === "/daily/today" && pathname.startsWith("/daily/")) ? "page" : undefined}><Icon size={19} strokeWidth={1.7} /><span>{label}</span></Link>;
+  })}</nav>;
 }

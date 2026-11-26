@@ -8,11 +8,10 @@ import {
   ArrowRight,
   BookOpen,
   CalendarDays,
-  Camera,
   Check,
   Clock3,
   Heart,
-  MessageCircleHeart,
+  Soup,
   NotebookPen,
   Sparkles,
   Target,
@@ -28,6 +27,7 @@ import { MediaImage } from "@/components/ui/media-image";
 import { MoodIcon } from "@/components/mood-icon";
 import { MoodSelector } from "@/components/mood-selector";
 import { MoodTrend } from "@/components/mood-trend";
+import { MoodLetter } from "@/components/mood-letter";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { formatDate, getPublicImageUrl } from "@/lib/utils";
 
@@ -47,6 +47,10 @@ export default async function HomePage({
     life.nearEvents[0] ?? life.upcoming ?? life.latestPastEvent;
   const extraNearEvents = Math.max(0, life.nearEvents.length - 1);
   const isAdmin = data.profile.role === "admin";
+  const memory = life.randomMemory;
+  const memoryHasPhoto = Boolean(memory?.signed_url && (memory.kind === "photo" || memory.kind === "place"));
+  const memoryKey = memory && (memoryHasPhoto ? `memory-${memory.id}` : `day-${memory.memory_date}`);
+  const memoryHref = memory && `/calendar/${memory.memory_date}#${memoryKey}`;
   const partnerTodayCheckins = life.partner
     ? life.coupleCheckins.filter(
         (item) => item.user_id === life.partner?.id,
@@ -108,15 +112,13 @@ export default async function HomePage({
             )}
             <p className="hero-description">好好吃饭，认真感受。和你一起，把每一天过成值得收藏的一天。</p>
             <div className="mt-4 flex flex-wrap items-center gap-3">
-              <span className="rounded-full bg-white/55 px-4 py-2 text-sm font-bold text-brown">
-                {isAdmin ? (
-                  <>她今日已签 <strong className="ml-1 text-lg">{partnerCompletedMeals} / 2</strong></>
-                ) : (
-                  <>当前奶龙币 <strong data-wallet-target className="ml-1 text-lg"><AnimatedNumber value={total} /></strong></>
-                )}
-              </span>
-              <Link href="/checkin" className="pill-button bg-white">
-                {isAdmin ? "查看她的签到" : "去签到"} <Camera className="size-4" />
+              {isAdmin ? <span className="rounded-full bg-white/55 px-4 py-2 text-sm font-bold text-brown">她今日已签 <strong className="ml-1 text-lg">{partnerCompletedMeals} / 2</strong></span> : (
+                <Link href="/wallet" data-journey="wallet-total" data-entry="home-balance" className="rounded-full bg-white/55 px-4 py-2 text-sm font-bold text-brown">
+                  当前奶龙币 <strong data-wallet-target data-journey-mark aria-label={total.toLocaleString("zh-CN")} className="ml-1 inline-block text-lg"><AnimatedNumber value={total} /></strong>
+                </Link>
+              )}
+              <Link href="/checkin" data-journey="checkin" data-entry="home-meal" className="pill-button bg-white">
+                {isAdmin ? "查看她的签到" : "去签到"} <Soup className="size-5" />
               </Link>
             </div>
           </div>
@@ -147,7 +149,9 @@ export default async function HomePage({
           {highlightedEvent?.reminderLevel === "today" && (
             <Sparkles className="absolute right-5 top-5 size-7 text-rose-200" />
           )}
-          <p className="text-xs font-bold text-nailong-deep">OUR DAYS</p>
+          <div className="flex items-center justify-between gap-2"><p className="text-xs font-bold text-nailong-deep">OUR DAYS</p>
+            <Link href={`/calendar?month=${data.today.slice(0, 7)}&date=${data.today}#day-${data.today}`} data-entry="home-today" data-journey={`calendar-${data.today}`} className="day-ticket">今天 <span data-journey-mark>{data.today.slice(5).replace("-", "/")}</span></Link>
+          </div>
           {life.relationshipDays ? (
             <>
               <h2 className="mt-2 text-2xl font-black">
@@ -169,7 +173,8 @@ export default async function HomePage({
           )}
           {highlightedEvent ? (
             <Link
-              href={`/calendar/${highlightedEvent.occurrence}`}
+              href={`/calendar?month=${highlightedEvent.occurrence.slice(0, 7)}&date=${highlightedEvent.occurrence}#day-${highlightedEvent.occurrence}`}
+              data-entry="home-anniversary" data-journey={`calendar-${highlightedEvent.occurrence}`}
               className={`relative mt-5 block rounded-[1.5rem] border p-4 transition hover:-translate-y-0.5 sm:p-5 ${
                 highlightedEvent.reminderLevel === "today"
                   ? "border-rose-200 bg-rose-50/90"
@@ -196,7 +201,7 @@ export default async function HomePage({
                   <div className="rounded-2xl bg-white/75 px-3 py-2.5">
                     <p className="text-[11px] font-bold text-muted">纪念日日期</p>
                     <p className="mt-0.5 text-sm font-black text-brown">
-                      {formatDate(highlightedEvent.occurrence)}
+                      <span data-journey-mark className="inline-block">{formatDate(highlightedEvent.occurrence)}</span>
                     </p>
                   </div>
                   <p className="rounded-2xl bg-brown px-4 py-3 text-center text-sm font-black text-white">
@@ -216,7 +221,7 @@ export default async function HomePage({
             </Link>
           ) : (
             <Link
-              href="/calendar"
+              href="/calendar" data-entry="home-calendar" data-journey="calendar"
               className="mt-4 inline-flex items-center gap-1 text-sm font-bold text-nailong"
             >
               收藏我们的特别日子 <ArrowRight className="size-4" />
@@ -231,7 +236,7 @@ export default async function HomePage({
                 {isAdmin ? `${life.partner?.nickname ?? "她"}今天的签到` : "今日签到"}
               </h2>
             </div>
-            <Link href="/checkin" className="text-sm font-bold text-muted">
+            <Link href="/checkin" data-entry="today-meal" data-journey="checkin" className="text-sm font-bold text-muted">
               {isAdmin ? "查看照片" : "去签到"}
             </Link>
           </div>
@@ -299,7 +304,7 @@ export default async function HomePage({
             <div className="mb-4 flex items-center justify-between">
               <div>
                 <p className="text-xs font-bold text-nailong-deep">MOOD</p>
-                <h2 className="mt-1 text-xl font-black text-brown">我的心情</h2>
+                <h2 className="mt-1 flex items-center gap-2 text-xl font-black text-brown"><Heart data-mood-heart data-arrival="mood" className="size-5 fill-rose-100 text-rose-500" aria-hidden="true" />我的心情</h2>
               </div>
               {mood && (
                 <span className="flex items-center gap-2 rounded-full bg-amber-100 py-1 pl-1 pr-3 text-sm font-bold text-brown">
@@ -395,31 +400,10 @@ export default async function HomePage({
           </Card>
 
           {life.response && (
-            <Card className="border-rose-200 bg-rose-50/80">
-              <div className="flex gap-3">
-                <MessageCircleHeart className="mt-0.5 size-6 shrink-0 text-rose-500" />
-                <div>
-                  <p className="text-xs font-bold text-rose-500">
-                    {life.responseFrom?.nickname ??
-                      life.partner?.nickname ??
-                      "TA"}{" "}
-                    回应了你今天的心情 ❤️
-                  </p>
-                  <p className="mt-2 text-lg font-bold text-brown">
-                    {life.response.content}
-                  </p>
-                  {life.response.coin_reward > 0 && (
-                    <p className="mt-2 text-sm text-muted">
-                      还偷偷塞给你{" "}
-                      <Coin
-                        value={life.response.coin_reward}
-                        className="text-sm"
-                      />
-                    </p>
-                  )}
-                </div>
-              </div>
-            </Card>
+            <MoodLetter key={life.response.updated_at} receipt={`${data.profile.id}:${life.response.id}:${life.response.updated_at}`} sender={life.responseFrom?.nickname ?? life.partner?.nickname ?? "TA"}>
+              <p className="whitespace-pre-wrap break-words text-lg font-bold">{life.response.content}</p>
+              {life.response.coin_reward > 0 && <p className="mt-2 text-sm text-muted">还偷偷塞给你 <Coin value={life.response.coin_reward} className="text-sm" /></p>}
+            </MoodLetter>
           )}
 
           <Card>
@@ -464,7 +448,7 @@ export default async function HomePage({
 
         <div className="space-y-6">
           {!isAdmin && data.goalProduct && (
-            <Card className="bg-gradient-to-br from-amber-50 to-orange-50">
+            <Card data-journey-card className="bg-gradient-to-br from-amber-50 to-orange-50">
               <div className="flex items-center gap-2">
                 <Target className="size-5 text-nailong-deep" />
                 <p className="text-xs font-bold text-nailong-deep">
@@ -472,7 +456,8 @@ export default async function HomePage({
                 </p>
               </div>
               <div className="mt-3 flex items-center gap-3">
-                <MediaImage
+                <Link href={`/shop/${data.goalProduct.id}`} data-entry="goal-photo" data-journey={`product-${data.goalProduct.id}`} aria-label={`查看${data.goalProduct.name}`}>
+                <MediaImage journeyMark
                   src={getPublicImageUrl(
                     "product-images",
                     data.goalProduct.image_url,
@@ -480,6 +465,7 @@ export default async function HomePage({
                   alt={data.goalProduct.name}
                   className="size-14 rounded-2xl"
                 />
+                </Link>
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-black text-brown">
                     {data.goalProduct.name}
@@ -502,7 +488,7 @@ export default async function HomePage({
                   {balance} / {data.goalProduct.price}
                 </span>
                 <Link
-                  href={`/shop/${data.goalProduct.id}`}
+                  href={`/shop/${data.goalProduct.id}`} data-entry="goal-link" data-journey={`product-${data.goalProduct.id}`}
                   className="font-bold text-nailong-deep"
                 >
                   去看看 →
@@ -511,15 +497,11 @@ export default async function HomePage({
             </Card>
           )}
 
-          {life.randomMemory && (
-            <Card className="overflow-hidden p-0">
-              {life.randomMemory.signed_url && (
-                <MediaImage
-                  src={life.randomMemory.signed_url}
-                  alt={life.randomMemory.title}
-                  className="aspect-[16/7] w-full"
-                />
-              )}
+          {memory && memoryKey && memoryHref && (
+            <Card data-journey-card className="memory-paper overflow-hidden p-0">
+              {memory.signed_url && <Link href={memoryHref} data-entry="old-photo" data-journey={memoryKey} className="memory-paper-frame">
+                <MediaImage journeyMark src={memory.signed_url} alt={memory.title} className="aspect-[16/7] w-full" />
+              </Link>}
               <div className="p-5">
                 <div className="flex items-center gap-2 text-nailong-deep">
                   <BookOpen className="size-5" />
@@ -528,22 +510,23 @@ export default async function HomePage({
                   </p>
                 </div>
                 <p className="mt-3 text-xs text-muted">
-                  {life.randomMemory.isOnThisDay
+                  {!memoryHasPhoto && <span data-journey-mark className="mr-2 inline-block">{formatDate(memory.memory_date)}</span>}
+                  {memory.isOnThisDay
                     ? "那年今日"
-                    : `${life.randomMemory.daysAgo} 天前`}
-                  {life.randomMemory.owner &&
-                    ` · ${life.randomMemory.owner.nickname}`}
+                    : `${memory.daysAgo} 天前`}
+                  {memory.owner &&
+                    ` · ${memory.owner.nickname}`}
                 </p>
                 <p className="mt-1 font-black text-brown">
-                  {life.randomMemory.title}
+                  {memory.title}
                 </p>
-                {life.randomMemory.body && (
+                {memory.body && (
                   <p className="mt-1 line-clamp-2 text-sm leading-6 text-muted">
-                    {life.randomMemory.body}
+                    {memory.body}
                   </p>
                 )}
                 <Link
-                  href={`/calendar/${life.randomMemory.memory_date}`}
+                  href={memoryHref} data-entry="old-story" data-journey={memoryKey}
                   className="mt-3 inline-flex text-xs font-bold text-nailong-deep"
                 >
                   看看那一天 →
@@ -556,7 +539,7 @@ export default async function HomePage({
             <Card>
               <div className="flex items-center justify-between">
                 <h2 className="font-black text-brown">最近愿望</h2>
-                <Link href="/wishes" className="text-xs font-bold text-muted">
+                <Link href="/wishes" data-entry="recent-wishes" data-journey="wishes" className="text-xs font-bold text-muted">
                   全部
                 </Link>
               </div>
@@ -579,15 +562,15 @@ export default async function HomePage({
           {!isAdmin && <div>
             <div className="mb-3 flex items-center justify-between">
               <h2 className="text-xl font-black text-brown">推荐兑换</h2>
-              <Link href="/shop" className="text-sm font-bold text-muted">
+              <Link href="/shop" data-entry="recommended-shop" data-journey="shop" className="text-sm font-bold text-muted">
                 全部
               </Link>
             </div>
             <div className="grid gap-3">
               {data.products.slice(0, 3).map((product) => (
-                <Link href={`/shop/${product.id}`} key={product.id}>
+                <Link href={`/shop/${product.id}`} key={product.id} data-entry={`recommended-${product.id}`} data-journey={`product-${product.id}`}>
                   <Card className="flex gap-3 p-3 transition hover:-translate-y-0.5">
-                    <MediaImage
+                    <MediaImage journeyMark
                       src={getPublicImageUrl(
                         "product-images",
                         product.image_url,

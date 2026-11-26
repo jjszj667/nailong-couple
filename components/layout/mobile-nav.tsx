@@ -32,7 +32,7 @@ export function MobileNav({ profile }: { profile: Profile }) {
         {items.map(({ href, label, icon: Icon }) => {
           const active = href === "/" ? pathname === "/" : (pathname === href || pathname.startsWith(`${href}/`));
           return (
-            <Link key={href} href={href} transitionTypes={["nav-forward"]} aria-current={active ? "page" : undefined} className={cn("flex min-h-12 flex-col items-center justify-center gap-1 rounded-2xl text-[11px] font-medium text-muted", active && "text-brown")}>
+            <Link key={href} href={href} data-entry={`bottom-${href.slice(1)}`} data-journey={href.slice(1)} transitionTypes={["nav-forward"]} aria-current={active ? "page" : undefined} className={cn("flex min-h-12 flex-col items-center justify-center gap-1 rounded-2xl text-[11px] font-medium text-muted", active && "text-brown")}>
               {active && <ViewTransition name="mobile-active-tab" share="niwa-morph" default="none"><span className="nav-indicator" /></ViewTransition>}
               <Icon className={cn("size-5", active && "text-nailong-deep")} strokeWidth={active ? 2.6 : 2} />
               {label}

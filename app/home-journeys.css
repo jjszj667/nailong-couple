@@ -1,0 +1,60 @@
+.journey-in-flight { visibility: hidden !important; }
+.journey-flight { user-select: none; contain: layout style; }
+[id^="day-"], [id^="memory-"], #mood { scroll-margin-top: 6rem; }
+.day-ticket { display: inline-flex; align-items: center; gap: .4rem; border: 1px dashed #b28650; border-radius: .65rem; padding: .4rem .65rem; background: #fff9e7; color: #785424; font-size: .77rem; font-weight: 700; }
+.memory-paper-frame { display: block; margin: .9rem .9rem 0; padding: .35rem .35rem .7rem; background: #fffdf4; box-shadow: 0 3px 9px #6a49202b; rotate: -1.4deg; }
+.explore-prints { position: absolute; bottom: 30%; right: 12%; width: 22%; aspect-ratio: 1.1; pointer-events: none; }
+.explore-prints i { position: absolute; inset: 0; border: 4px solid #fffdf5; border-bottom-width: 11px; background: #a6d4c4; box-shadow: 0 2px 8px #435a491c; rotate: -10deg; }
+.explore-prints i + i { background: #f2d8a3; rotate: 7deg; translate: 14% -8%; }
+.mood-letter { border: 1px solid #edc9b9; border-radius: 1.55rem; background: linear-gradient(125deg,#fff8ed,#fce6d9); padding: clamp(1rem,3vw,1.6rem); color: var(--brown); box-shadow: var(--shadow-card); }
+.mood-letter summary { display: flex; align-items: center; gap: 1rem; cursor: pointer; list-style: none; }
+.mood-letter summary::-webkit-details-marker { display: none; }
+.mood-letter summary small { display: block; margin-top: .25rem; color: #95594d; font-weight: 650; }
+.mood-letter .letter-open-label, .mood-letter[open] .letter-closed-label { display: none; }
+.mood-letter[open] .letter-open-label { display: block; }
+.letter-envelope { flex: none; position: relative; isolation: isolate; width: 86px; height: 54px; border-radius: 4px; background: conic-gradient(from 90deg at 50% 52%,#efb6a3 0 33deg,#f5c5ae 35deg 145deg,#eaa996 147deg 270deg); box-shadow: 0 4px 8px #7c4e3027; rotate: -5deg; }
+.letter-envelope::after { content: ""; position: absolute; right: 4px; bottom: 4px; width: 18px; height: 22px; background: #ffefc5 url("/nailong/mobile-v4/stargaze.webp") center/contain no-repeat; border: 1px dotted #9e7650; rotate: 7deg; }
+.letter-flap { position: absolute; inset: 0 0 auto; height: 60%; background: linear-gradient(#f9d3c0,#eab09f); clip-path: polygon(0 0,100% 0,50% 100%); transform-origin: top; }
+.letter-seal { position: absolute; left: calc(50% - 9px); top: 35%; color: #b35351; }
+.mood-letter[open] .letter-flap { transform: perspective(150px) rotateX(150deg); }
+.mood-letter[open] .letter-seal { opacity: 0; }
+.letter-sheet { margin-top: 1.2rem; padding: 1.2rem; border-radius: 4px; border: 1px solid #ebd7b8; background: repeating-linear-gradient(to bottom,transparent 0 27px,#d6cbbd36 27px 28px),#fffcf3; box-shadow: 0 2px 5px #69482d14; }
+.wish-stamp { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; margin: .25rem .5rem; padding: .4rem .62rem; border: 3px double currentColor; border-radius: 50%; transform: rotate(-8deg); color: #a34c3c; font: 700 .78rem/1.35 "Songti SC","SimSun",serif; }
+.wish-stamp small { font: 600 .65rem/1.4 sans-serif; }
+@keyframes memory-fan { from { rotate: 0deg; translate: 0; } }
+@keyframes balloon-tug { 38% { translate: 0 -10px; rotate: -3deg; } 72% { translate: 0 2px; rotate: 1deg; } }
+@keyframes rain-step { 35% { translate: 4px -6px; rotate: 3deg; } 72% { translate: 6px 0; rotate: -2deg; } }
+@keyframes note-unfold { from { translate: 0 13px; rotate: -2deg; opacity: .65; } }
+@keyframes print-land { from { translate: var(--photo-inset,9px) 7px; rotate: var(--photo-angle,-5deg); } }
+@keyframes route-ink { from { scale: 1 0; } }
+@keyframes day-ring { from { box-shadow: 0 0 0 6px #e3ab4270; } to { box-shadow: 0 0 0 0 #e3ab4200; } }
+@media (prefers-reduced-motion: no-preference) {
+  .home-hero .hero-companion .nailong-figure { rotate: var(--tilt-y,0deg); transition: rotate 250ms ease, scale 150ms ease; }
+  .home-hero .hero-companion .nailong-figure:active { scale: 1.06 .91; }
+  .home-hero:has([data-entry="home-meal"]:is(:focus-visible,:hover)) .hero-companion .nailong-figure { rotate: -5deg; }
+  .home-hero [data-entry="home-meal"]:active svg { animation: balloon-tug 280ms ease; }
+  .explore-tile.is-revealed .explore-prints i { animation: memory-fan 520ms var(--motion-spring) both; }
+  .explore-tile.is-revealed[data-journey="wishes"] .explore-character { animation: balloon-tug 570ms var(--motion-enter); }
+  .explore-tile.is-revealed[data-journey="places"] .explore-character { animation: rain-step 490ms var(--motion-enter); }
+  .feature-dock a svg, .memory-paper-frame { transition: rotate 220ms ease, scale 180ms ease; }
+  .feature-dock a:active svg { scale: .86; rotate: -7deg; }
+  .memory-paper-frame:is(:active,:focus-visible,:hover) { rotate: 0deg; }
+  .mood-letter .letter-flap { transition: transform 310ms var(--motion-enter); }
+  .mood-letter .letter-seal { transition: opacity 140ms ease; }
+  .mood-letter[open] .letter-sheet { animation: note-unfold 420ms var(--motion-enter) both; }
+  [data-album-print]:nth-child(-n+2).is-revealed img { animation: print-land 400ms var(--motion-enter); }
+  [data-album-print]:nth-child(2) { --photo-angle: 5deg; --photo-inset: -9px; }
+  .wish-notes > :first-child.is-revealed > :first-child, [data-meal].is-revealed > :first-child { animation: note-unfold 320ms var(--motion-enter) both; }
+  [data-meal="dinner"].is-revealed > :first-child { animation-delay: 55ms; }
+  .places-trail:has(.motion-in-view)::before { transform-origin: top; animation: route-ink 540ms var(--motion-enter); }
+  [data-calendar-day]:target, [data-calendar-day][data-selected] { animation: day-ring 600ms ease-out; }
+}
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+  .explore-tile:is(:hover,:focus-visible) .explore-prints i:first-child { rotate: -16deg; }
+  .explore-tile:is(:hover,:focus-visible) .explore-prints i:last-child { rotate: 12deg; }
+  .explore-prints i { transition: rotate 220ms ease; }
+  .explore-tile[data-journey="wishes"]:hover .explore-character { translate: 0 -5px; }
+  .explore-tile[data-journey="places"]:hover .explore-character { translate: 4px -2px; }
+  .explore-character { transition: translate 180ms var(--motion-enter); }
+}
+@media (prefers-reduced-motion:reduce) { .journey-flight { display: none; } }

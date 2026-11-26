@@ -67,7 +67,14 @@ export function NailongCompanion({ pose = "wave", className, interactive = false
   if (!interactive) return <span ref={root} data-awake="false" data-pose={current} className={cn("nailong-figure", className)}>{accents}{art}</span>;
   return (
     <div ref={root} data-awake="false" data-pose={current} className={cn("nailong-play", autoplay && "companion-autoplay", className)}>
-      <button type="button" className="nailong-figure" onClick={() => setStep(value => nextCompanionStep(value, cycle.length))} aria-label={`${poses[current].label}，点击切换动作`}>
+      <button type="button" className="nailong-figure" onClick={event => {
+        setStep(value => nextCompanionStep(value, cycle.length));
+        if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          event.currentTarget.animate([
+            { scale: "1.06 .91" }, { translate: "0 -6px", scale: ".98 1.03", offset: .45 }, { translate: "0 0", scale: "1" },
+          ], { duration: 300, easing: "ease-out" });
+        }
+      }} aria-label={`${poses[current].label}，点击切换动作`}>
         {accents}{art}
       </button>
       <span className="nailong-caption">{step ? poses[current].message : "戳戳我，送你一点好心情"}</span>

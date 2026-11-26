@@ -692,7 +692,7 @@ export async function getDayDetail(dateInput: string) {
     transactions: (transactionsRes.data ?? []) as WalletTransaction[],
     orders: (ordersRes.data ?? []) as Order[],
     wishes: (wishesRes.data ?? []) as Wish[],
-    places: (placesRes.data ?? []) as Place[],
+    places: await signedLifeImages((placesRes.data ?? []) as Place[]),
   };
 }
 

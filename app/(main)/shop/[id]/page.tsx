@@ -45,7 +45,7 @@ export default async function ProductPage({
       </Link>
       <Flash error={flash.error} />
       <section className="soft-card grid overflow-hidden p-3 md:grid-cols-2 md:p-4">
-        <SharedVisual name={`product-${product.id}`}><MediaImage
+        <SharedVisual name={`product-${product.id}`}><MediaImage arrival={`product-${product.id}`}
           src={getPublicImageUrl("product-images", product.image_url)}
           alt={product.name}
           className="aspect-square w-full rounded-[1.7rem]"

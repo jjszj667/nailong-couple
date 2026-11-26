@@ -971,6 +971,7 @@ export async function saveWishAction(formData: FormData) {
   let imageUrl = String(formData.get("existing_image") || "") || null;
   const previousImage = imageUrl;
   let uploadedImage: string | null = null;
+  let stampedWish = "";
   const file = formData.get("image");
   try {
     if (file instanceof File && file.size > 0) {
@@ -984,13 +985,28 @@ export async function saveWishAction(formData: FormData) {
       category: parsed.data.category as WishCategory,
       status: parsed.data.status as WishStatus,
       image_url: imageUrl,
-      completed_at:
-        parsed.data.status === "completed" ? new Date().toISOString() : null,
     };
-    const result = parsed.data.id
-      ? await supabase.from("wishes").update(payload).eq("id", parsed.data.id)
-      : await supabase.from("wishes").insert(payload);
-    if (result.error) throw result.error;
+    const completed = parsed.data.status === "completed";
+    const id = parsed.data.id || crypto.randomUUID();
+    const timestamp = completed ? new Date().toISOString() : null;
+    if (parsed.data.id && completed) {
+      const change = await supabase.from("wishes").update({ ...payload, completed_at: timestamp })
+        .eq("id", id).neq("status", "completed").select("id").maybeSingle();
+      if (change.error) throw change.error;
+      if (change.data) stampedWish = id;
+      else {
+        // Editing a finished wish must keep the date originally printed on its stamp.
+        const edit = await supabase.from("wishes").update(payload).eq("id", id).eq("status", "completed").select("id").single();
+        if (edit.error) throw edit.error;
+      }
+    } else {
+      const row = { ...payload, completed_at: timestamp };
+      const change = parsed.data.id
+        ? await supabase.from("wishes").update(row).eq("id", id)
+        : await supabase.from("wishes").insert({ ...row, id });
+      if (change.error) throw change.error;
+      if (completed) stampedWish = id;
+    }
     if (uploadedImage && previousImage && previousImage !== uploadedImage) {
       await supabase.storage.from("life-images").remove([previousImage]);
     }
@@ -1003,12 +1019,12 @@ export async function saveWishAction(formData: FormData) {
   revalidatePath("/", "layout");
   redirect(
     target(
-      "/wishes",
+      stampedWish ? `/wishes?stamp=${stampedWish}` : "/wishes",
       "ok",
       parsed.data.status === "completed"
         ? "愿望实现啦 ❤️"
         : "愿望已经收进清单。",
-    ),
+    ) + (stampedWish ? `#wish-${stampedWish}` : ""),
   );
 }
 
@@ -1057,18 +1073,18 @@ export async function adminCompleteWishAction(formData: FormData) {
   if (!id.success)
     redirect(target("/admin/wishes", "error", "没有找到这个愿望。"));
   const supabase = await createClient();
-  const { error } = await supabase
+  const { error, data: completed } = await supabase
     .from("wishes")
     .update({ status: "completed", completed_at: new Date().toISOString() })
-    .eq("id", id.data);
+    .eq("id", id.data).neq("status", "completed").select("id").maybeSingle();
   if (error) redirect(target("/admin/wishes", "error", errorText(error)));
   revalidatePath("/wishes");
   redirect(
     target(
-      "/admin/wishes",
+      completed ? `/admin/wishes?stamp=${id.data}` : "/admin/wishes",
       "ok",
       "愿望已公开标记为实现，她会看到『愿望实现啦』。",
-    ),
+    ) + (completed ? `#wish-${id.data}` : ""),
   );
 }
 

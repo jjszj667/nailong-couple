@@ -165,10 +165,12 @@ export default async function CalendarPage({
                       key={date}
                       href={`/calendar/${date}`}
                       data-calendar-day={date}
+                      data-selected={selected || undefined}
+                      id={`day-${date}`}
                       transitionTypes={["nav-forward"]}
                       className={`relative min-h-20 min-w-0 rounded-2xl border p-1.5 transition sm:min-h-24 sm:p-2 ${selected ? "border-amber-400 bg-amber-100" : date === today ? "border-amber-300 bg-amber-50" : "border-line/70 bg-white hover:bg-amber-50"}`}
                     >
-                      <SharedVisual name={`calendar-date-${date}`}><span
+                      <SharedVisual name={`calendar-date-${date}`}><span data-arrival={`calendar-${date}`}
                         className={`flex size-6 items-center justify-center rounded-full text-xs font-bold ${date === today ? "bg-nailong text-brown" : "text-muted"}`}
                       >
                         {Number(date.slice(-2))}

@@ -4,6 +4,7 @@ import { Toaster } from "sonner";
 import "./globals.css";
 import "./niwa.css";
 import "./mobile-motion.css";
+import "./home-journeys.css";
 import { MotionEnvironment } from "@/components/motion/environment";
 
 const notoSans = Noto_Sans_SC({
@@ -22,7 +23,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="zh-CN" className={`${notoSans.variable} h-full antialiased`}>
+    <html lang="zh-CN" data-scroll-behavior="smooth" className={`${notoSans.variable} h-full antialiased`}>
       <body className="min-h-full">
         <MotionEnvironment />
         {children}

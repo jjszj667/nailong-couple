@@ -11,7 +11,7 @@ export const featureScenes = {
   story: { pose: "journal", tone: "lavender", caption: "一页一页，写成我们的故事。" },
   daily: { pose: "journal", tone: "lavender", caption: "今天，也有值得收藏的小事。" },
   wishes: { pose: "balloon", tone: "rose", caption: "你的小愿望，我都有认真听。" },
-  places: { pose: "raincoat", tone: "mint", caption: "下一站，还想和你一起。" },
+  places: { pose: "raincoat", tone: "lavender", caption: "下一站，还想和你一起。" },
   wallet: { pose: "dance", tone: "honey", caption: "认真生活的每一点，都算数。" },
   achievements: { pose: "gardener", tone: "honey", caption: "为一起走过的路，颁个小奖。" },
   profile: { pose: "stargaze", tone: "mint", caption: "在这里，安心做自己。" },
@@ -21,7 +21,7 @@ export type FeatureName = keyof typeof featureScenes;
 
 export function FeatureHero({ feature, children }: { feature: FeatureName; children: ReactNode }) {
   const scene = featureScenes[feature];
-  return <section className={`feature-hero tone-${scene.tone}`} data-feature={feature}>
+  return <section className={`feature-hero tone-${scene.tone}`} data-feature={feature} data-arrival={feature}>
     <div className="feature-hero-copy">{children}<span className="feature-caption">{scene.caption}</span></div>
     <div className="feature-hero-scene" aria-hidden="true"><span className="scene-orbit" /><NiwaMotif kind="orbit" className="scene-vector" /><NailongCompanion pose={scene.pose} className="feature-character" /><NiwaMotif className="scene-spark scene-spark-one" /><NiwaMotif className="scene-spark scene-spark-two" /></div>
   </section>;

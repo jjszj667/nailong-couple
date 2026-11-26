@@ -91,7 +91,7 @@ export default async function DayDetailPage({
       <header className="relative mb-6 overflow-hidden rounded-[2.25rem] bg-gradient-to-br from-amber-200 via-nailong to-orange-200 p-6 sm:p-9">
         <div className="absolute -right-8 -top-10 size-40 rounded-full bg-white/25" />
         <p className="relative text-xs font-bold text-brown/60">DAY DETAIL</p>
-        <SharedVisual name={`calendar-date-${date}`}><h1 className="relative mt-2 text-3xl font-black text-brown">
+        <SharedVisual name={`calendar-date-${date}`}><h1 id={`day-${date}`} data-arrival={`day-${date}`} className="relative mt-2 w-fit text-3xl font-black text-brown">
           {formatDate(date)}
         </h1></SharedVisual>
         <p className="relative mt-1 text-sm font-bold text-brown/65">
@@ -256,7 +256,7 @@ export default async function DayDetailPage({
                   </figure>
                 ))}
                 {data.photos.map((item) => (
-                  <figure key={item.id} className="group relative min-w-0">
+                  <figure key={item.id} id={`memory-${item.id}`} className="group relative min-w-0">
                     <a
                       href={item.signed_url || "#"}
                       target="_blank"
@@ -265,6 +265,7 @@ export default async function DayDetailPage({
                       <MediaImage
                         src={item.signed_url}
                         alt={item.caption || "生活照片"}
+                          arrival={`memory-${item.id}`}
                         className="aspect-square w-full rounded-2xl"
                       />
                     </a>
@@ -486,9 +487,10 @@ export default async function DayDetailPage({
                 {data.places.map((place) => (
                   <div
                     key={place.id}
+                      id={`memory-${place.id}`}
                     className="flex items-center gap-2 rounded-2xl bg-green-50 p-3"
                   >
-                    <Footprints className="size-4 text-green-700" />
+                      {place.signed_url ? <MediaImage arrival={`memory-${place.id}`} src={place.signed_url} alt={place.title} className="size-20 shrink-0 rounded-xl" /> : <Footprints className="size-4 text-green-700" />}
                     <span className="font-bold text-brown">
                       {place.title} · {place.place_name}
                     </span>

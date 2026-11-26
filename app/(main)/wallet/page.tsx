@@ -31,7 +31,7 @@ export default async function WalletPage() {
         <Card className="bg-brown text-white sm:col-span-3">
           <p className="text-sm text-white/65">总奶龙币</p>
           <p className="mt-2 text-4xl font-black">
-            <AnimatedNumber value={(wallet?.available_balance ?? 0) + (wallet?.frozen_balance ?? 0)} />
+            <span className="inline-block" data-arrival="wallet-total" aria-label={((wallet?.available_balance ?? 0) + (wallet?.frozen_balance ?? 0)).toLocaleString("zh-CN")}><AnimatedNumber value={(wallet?.available_balance ?? 0) + (wallet?.frozen_balance ?? 0)} /></span>
           </p>
         </Card>
         <Card>

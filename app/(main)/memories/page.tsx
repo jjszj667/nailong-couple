@@ -97,7 +97,7 @@ export default async function MemoriesPage({
                 </div>
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                   {items.map((item) => (
-                    <figure
+                    <figure data-album-print
                       key={item.id}
                       className="soft-card min-w-0 overflow-hidden p-2"
                     >
