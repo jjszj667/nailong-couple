@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { requireAdmin, requireUser } from "@/lib/auth";
+import { loginErrorMessage } from "@/lib/login-error";
 import { getCheckinWindow } from "@/lib/checkin-windows";
 import { dateInShanghai } from "@/lib/life";
 import { deleteConfirmedOrphans } from "@/lib/storage-admin";
@@ -98,7 +99,7 @@ function storageDatePath() {
 
 export async function loginAction(formData: FormData) {
   const parsed = z
-    .object({ email: z.email(), password: z.string().min(6) })
+    .object({ email: z.string().trim().pipe(z.email()), password: z.string().min(6) })
     .safeParse({
       email: formData.get("email"),
       password: formData.get("password"),
@@ -106,10 +107,10 @@ export async function loginAction(formData: FormData) {
   if (!parsed.success)
     redirect(target("/login", "error", "请填写正确的邮箱和密码。"));
 
-  const supabase = await createClient();
+  const supabase = await createClient(AbortSignal.timeout(12_000));
   const { error } = await supabase.auth.signInWithPassword(parsed.data);
   if (error)
-    redirect(target("/login", "error", "邮箱或密码不正确，请再试一次。"));
+    redirect(target("/login", "error", loginErrorMessage(error)));
   redirect("/");
 }
 
