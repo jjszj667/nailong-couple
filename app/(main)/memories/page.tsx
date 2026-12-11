@@ -1,6 +1,8 @@
+import { GlassLink } from "@/components/glass/link";
+import { MemoryDateFilter } from "@/components/glass/date-fields";
 import { FeatureHero } from "@/components/feature-hero";
 import Link from "next/link";
-import { Camera, CalendarDays, ImagePlus, Search } from "lucide-react";
+import { Camera, CalendarDays, ImagePlus } from "lucide-react";
 import { getMemoriesData } from "@/lib/data";
 import { dateInShanghai } from "@/lib/life";
 import { formatDate } from "@/lib/utils";
@@ -45,12 +47,9 @@ export default async function MemoriesPage({
             吃饭、见面、旅行和生活里的小瞬间，都在这里慢慢长大。
           </p>
         </div>
-        <Link
-          href={`/calendar/${dateInShanghai()}#photos`}
-          className="pill-button self-start"
-        >
+        <GlassLink className="self-start" href={`/calendar/${dateInShanghai()}#photos`}>
           <ImagePlus className="size-4" /> 添加生活照片
-        </Link>
+        </GlassLink>
       </FeatureHero>
 
       <div className="mb-4 flex gap-2 overflow-x-auto pb-1">
@@ -67,15 +66,7 @@ export default async function MemoriesPage({
 
       <form className="mb-7 flex max-w-md gap-2">
         <input type="hidden" name="category" value={category} />
-        <label className="relative min-w-0 flex-1">
-          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
-          <input
-            className="field pl-9"
-            type="date"
-            name="date"
-            defaultValue={query.date}
-          />
-        </label>
+        <MemoryDateFilter key={query.date} initial={query.date} today={dateInShanghai()} />
         <button className="pill-button px-4">查看</button>
       </form>
 

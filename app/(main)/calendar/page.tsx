@@ -1,3 +1,4 @@
+import { EventOptions } from "@/components/glass/date-fields";
 import { FeatureHero } from "@/components/feature-hero";
 import Link from "next/link";
 import {
@@ -499,19 +500,7 @@ export default async function CalendarPage({
                     maxLength={80}
                     placeholder="例如：第一次一起看电影"
                   />
-                  <div className="grid grid-cols-2 gap-3">
-                    <select name="event_type" className="field">
-                      <option value="anniversary">纪念日</option>
-                      <option value="birthday">生日</option>
-                      <option value="travel">旅行</option>
-                      <option value="date">约会</option>
-                      <option value="special">特别的一天</option>
-                    </select>
-                    <select name="repeat_type" className="field">
-                      <option value="none">仅这一次</option>
-                      <option value="yearly">每年重复</option>
-                    </select>
-                  </div>
+                  <EventOptions />
                   <textarea
                     name="note"
                     className="field min-h-20"

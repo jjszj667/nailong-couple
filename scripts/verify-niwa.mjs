@@ -1,4 +1,5 @@
 /** Read-only local visual QA. Uses dev fixtures; never signs in or mutates production. */
+import { observeConsole } from "./browser-diagnostics.mjs";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -9,14 +10,13 @@ const base = process.env.NIWA_TEST_URL || "http://127.0.0.1:3000";
 const out = path.resolve(".artifacts/niwa-20261003");
 await mkdir(out, { recursive: true });
 const browser = await chromium.launch({ channel: "msedge", headless: true });
-const results = { base, date: new Date().toISOString(), cases: [], browserErrors: [], limitations: ["Dev fixtures only: authenticated database writes, real wallets and orders are not exercised.", "No real-device GPU or 60fps certification."] };
+const results = { driverWarnings: [], base, date: new Date().toISOString(), cases: [], browserErrors: [], limitations: ["Dev fixtures only: authenticated database writes, real wallets and orders are not exercised.", "No real-device GPU or 60fps certification."] };
 async function record(name, fn) { await fn(); results.cases.push({ name, passed: true }); console.log(`PASS ${name}`); }
 try {
   for (const width of [320, 390, 768, 1440]) {
     const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: "no-preference" });
     const page = await context.newPage();
-    page.on("pageerror", error => results.browserErrors.push(error.message));
-    page.on("console", msg => { if (["error", "warning"].includes(msg.type())) results.browserErrors.push(msg.text()); });
+    observeConsole(page, results.browserErrors, results.driverWarnings);
     await page.goto(`${base}/design-preview`, { waitUntil: "networkidle" });
     await page.evaluate(() => document.fonts.ready);
     await record(`layout ${width}px`, async () => {

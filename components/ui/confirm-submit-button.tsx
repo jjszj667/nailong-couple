@@ -1,11 +1,17 @@
 "use client";
 
+import { RedeemConfirm } from "@/components/glass/redeem";
 import { useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { AnimatedDialog, closeAnimatedDialog } from "@/components/ui/animated-dialog";
 import { useFormStatus } from "react-dom";
 
-export function ConfirmSubmitButton({ children, message, className }: { children: ReactNode; message: string; className?: string }) {
+type ConfirmProps = { children: ReactNode; message: string; className?: string };
+export function ConfirmSubmitButton({ slide, ...props }: ConfirmProps & { slide?: boolean }) {
+  return slide ? <RedeemConfirm {...props} /> : <StandardConfirm {...props} />;
+}
+
+function StandardConfirm({ children, message, className }: ConfirmProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const [confirming, setConfirming] = useState(false);

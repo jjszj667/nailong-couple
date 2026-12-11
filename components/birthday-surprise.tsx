@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import { celebrate } from "@/components/glass/celebration";
 import { CakeSlice, Heart, Sparkles } from "lucide-react";
 import { NailongCompanion } from "@/components/nailong-companion";
 import { BIRTHDAY_START, BIRTHDAY_END, isBirthdayWeek } from "@/lib/birthday";
@@ -35,7 +36,7 @@ export function BirthdaySurprise({ children, compact = false }: { children: Reac
         <p className="birthday-eyebrow"><Heart size={14} fill="currentColor" /> OCT. 01 · FOR YOU</p>
         <h1>生日快乐，<br /><span>我的宝贝。</span></h1>
         <p className="birthday-note">愿你新的一岁，眼里有光，心里有甜。<br />每一个平凡的明天，都想陪你一起过。</p>
-        <button type="button" className="birthday-wish" onClick={() => setWished(true)} disabled={wished}>
+        <button type="button" className="birthday-wish" onClick={event => void celebrate(event.currentTarget, () => setWished(true))} disabled={wished}>
           {wished ? <Sparkles size={18} /> : <CakeSlice size={18} />}
           {wished ? "愿你的小愿望，都慢慢实现" : "闭上眼睛，许个愿吧"}
         </button>

@@ -1,3 +1,4 @@
+import { PlaybackSwitch } from "@/components/glass/playback";
 import { FeatureHero } from "@/components/feature-hero";
 import Link from "next/link";
 import {
@@ -170,6 +171,7 @@ export default async function ProfilePage({
             </div>
           </div>
         </div>
+        <div className="mt-4"><PlaybackSwitch settings /></div>
       </Card>
 
       {data.profile.role === "admin" && (

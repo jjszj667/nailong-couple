@@ -2,6 +2,7 @@
 
 import { useFormStatus } from "react-dom";
 import { LoaderCircle } from "lucide-react";
+import { GlassButton } from "@/components/liquid-glass/glass-button";
 import { cn } from "@/lib/utils";
 
 export function SubmitButton({
@@ -19,15 +20,15 @@ export function SubmitButton({
 }) {
   const { pending } = useFormStatus();
   return (
-    <button
+    <GlassButton size="lg" material="tinted" pull={false}
       type="submit"
       name={name}
       value={value}
       disabled={pending}
       aria-busy={pending}
-      className={cn("pill-button", pending && "button-pending", className)}
+      className={cn("jj-submit bg-brown text-white", pending && "button-pending", className)}
     >
       {pending ? <><LoaderCircle className="size-4 animate-spin" />{pendingText}</> : children}
-    </button>
+    </GlassButton>
   );
 }

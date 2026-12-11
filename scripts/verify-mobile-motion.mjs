@@ -1,4 +1,5 @@
 /** Read-only fixture QA: never signs in or writes production business data. */
+import { observeConsole } from "./browser-diagnostics.mjs";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -9,14 +10,13 @@ const base = process.env.NIWA_TEST_URL || "http://127.0.0.1:3000";
 const out = path.resolve(".artifacts/mobile-motion-20261004");
 await mkdir(out, { recursive: true });
 const browser = await chromium.launch({ channel: "msedge", headless: true });
-const results = { cases: [], errors: [], limitations: ["Touch-capable Chromium emulation, not physical iOS / WeChat performance certification.", "Development fixtures only; no authenticated business writes."] };
+const results = { driverWarnings: [], cases: [], errors: [], limitations: ["Touch-capable Chromium emulation, not physical iOS / WeChat performance certification.", "Development fixtures only; no authenticated business writes."] };
 async function record(name, work) { await work(); results.cases.push(name); console.log(`PASS ${name}`); }
 try {
   for (const width of [320, 390, 430, 768]) {
     const context = await browser.newContext({ viewport: { width, height: 844 }, isMobile: width < 768, hasTouch: true, reducedMotion: "no-preference" });
     const page = await context.newPage();
-    page.on("pageerror", error => results.errors.push(error.message));
-    page.on("console", message => { if (["error", "warning"].includes(message.type())) results.errors.push(message.text()); });
+    observeConsole(page, results.errors, results.driverWarnings);
     await page.goto(`${base}/design-preview`, { waitUntil: "networkidle" });
     const hero = page.locator(".hero-companion");
     await hero.scrollIntoViewIfNeeded();
@@ -37,11 +37,11 @@ try {
     await record(`touch changes image, and manual pause works ${width}px`, async () => {
       await hero.locator(".nailong-figure").tap();
       assert.equal(await hero.getAttribute("data-pose"), "balloon");
-      await hero.getByRole("button", { name: "暂停动作轮播" }).tap();
+      await hero.getByRole("switch", { name: "自动轮播动作" }).tap();
       await page.waitForFunction(() => document.querySelector(".hero-companion")?.getAttribute("data-awake") === "false");
       assert.equal(await hero.getAttribute("data-awake"), "false");
       assert.equal(await hero.locator(".nailong-art").evaluate(el => getComputedStyle(el).animationPlayState), "paused");
-      await hero.getByRole("button", { name: "继续播放动作" }).tap();
+      await hero.getByRole("switch", { name: "自动轮播动作" }).tap();
       await page.waitForFunction(() => document.querySelector(".hero-companion")?.getAttribute("data-awake") === "true");
       assert.equal(await hero.getAttribute("data-awake"), "true");
     });
@@ -70,20 +70,18 @@ try {
         const before = await hero.getAttribute("data-pose");
         await page.waitForTimeout(6400);
         assert.notEqual(await hero.getAttribute("data-pose"), before);
-        await hero.getByRole("button", { name: "暂停动作轮播" }).tap();
+        await hero.getByRole("switch", { name: "自动轮播动作" }).tap();
         const paused = await hero.getAttribute("data-pose");
         await page.waitForTimeout(6400);
         assert.equal(await hero.getAttribute("data-pose"), paused);
-        await hero.getByRole("button", { name: "继续播放动作" }).tap();
+        await hero.getByRole("switch", { name: "自动轮播动作" }).tap();
       });
       await record("reduced motion change stops live motion and automatic switching", async () => {
         await page.emulateMedia({ reducedMotion: "reduce" });
-        await page.waitForTimeout(100);
-        assert.equal(await hero.getAttribute("data-awake"), "false");
+        await page.waitForFunction(() => document.querySelector(".hero-companion")?.getAttribute("data-awake") === "false");
         assert.equal(await hero.locator(".nailong-art").evaluate(el => getComputedStyle(el).animationName), "none");
         await page.emulateMedia({ reducedMotion: "no-preference" });
-        await page.waitForTimeout(100);
-        assert.equal(await hero.getAttribute("data-awake"), "true");
+        await page.waitForFunction(() => document.querySelector(".hero-companion")?.getAttribute("data-awake") === "true");
       });
       await page.goto(`${base}/login`, { waitUntil: "networkidle" });
       await record("mobile login retains form and visible birthday character", async () => {

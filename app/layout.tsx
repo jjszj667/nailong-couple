@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import { Noto_Sans_SC } from "next/font/google";
-import { Toaster } from "sonner";
+import { GlassToaster } from "@/components/liquid-glass/glass-toast";
+import { ArrivalWave } from "@/components/glass/celebration";
 import "./globals.css";
 import "./niwa.css";
 import "./mobile-motion.css";
 import "./home-journeys.css";
+import "./glass.css";
 import { MotionEnvironment } from "@/components/motion/environment";
 
 const notoSans = Noto_Sans_SC({
@@ -27,7 +29,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full">
         <MotionEnvironment />
         {children}
-        <Toaster position="top-center" richColors closeButton />
+        <ArrivalWave />
+        <GlassToaster gather={false} side="top" align="center" aria-label="小屋通知" title="小屋通知" labels={{ less: "收起", clear: "清空" }} maxVisible={2} />
       </body>
     </html>
   );

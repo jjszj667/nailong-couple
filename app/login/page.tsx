@@ -1,7 +1,8 @@
 import { BirthdaySurprise } from "@/components/birthday-surprise";
 import { NailongCompanion } from "@/components/nailong-companion";
 import { redirect } from "next/navigation";
-import { Heart } from "lucide-react";
+import { GlassInput } from "@/components/liquid-glass/glass-input";
+import { Heart, LockKeyhole, Mail } from "lucide-react";
 import { loginAction } from "@/app/actions";
 import { getCurrentUser } from "@/lib/auth";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
@@ -36,12 +37,14 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <Flash error={error} />
           {configured ? (
             <form action={loginAction} className="space-y-5">
-              <label className="block text-sm font-semibold text-brown">邮箱
-                <input className="field mt-2" type="email" name="email" autoComplete="email" required placeholder="you@example.com" />
-              </label>
-              <label className="block text-sm font-semibold text-brown">密码
-                <input className="field mt-2" type="password" name="password" autoComplete="current-password" required minLength={6} placeholder="输入密码" />
-              </label>
+              <div className="login-fields">
+                <label htmlFor="login-email">邮箱</label>
+                <GlassInput optics={{ shadow: 0.48, shadowSoftness: 2, shadowOffset: 0.7 }} id="login-email" type="email" name="email" autoComplete="email" required placeholder="you@example.com" size="lg" start={<Mail />} className="w-full" clearLabel="清空邮箱" />
+              </div>
+              <div className="login-fields">
+                <label htmlFor="login-password">密码</label>
+                <GlassInput optics={{ shadow: 0.48, shadowSoftness: 2, shadowOffset: 0.7 }} id="login-password" type="password" name="password" autoComplete="current-password" required minLength={6} placeholder="输入密码" size="lg" start={<LockKeyhole />} clearable={false} className="w-full" />
+              </div>
               <SubmitButton className="w-full" pendingText="正在打开小世界…">回到我们的小屋 →</SubmitButton>
             </form>
           ) : (

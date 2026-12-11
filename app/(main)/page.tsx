@@ -1,3 +1,5 @@
+import { GlassLink } from "@/components/glass/link";
+import { GlassCard } from "@/components/liquid-glass/glass-card";
 import { BirthdaySurprise } from "@/components/birthday-surprise";
 import { NailongCompanion } from "@/components/nailong-companion";
 import { HomeExplore } from "@/components/home-explore";
@@ -117,9 +119,9 @@ export default async function HomePage({
                   当前奶龙币 <strong data-wallet-target data-journey-mark aria-label={total.toLocaleString("zh-CN")} className="ml-1 inline-block text-lg"><AnimatedNumber value={total} /></strong>
                 </Link>
               )}
-              <Link href="/checkin" data-journey="checkin" data-entry="home-meal" className="pill-button bg-white">
+              <GlassLink href="/checkin" data-journey="checkin" data-entry="home-meal">
                 {isAdmin ? "查看她的签到" : "去签到"} <Soup className="size-5" />
-              </Link>
+              </GlassLink>
             </div>
           </div>
           <NailongCompanion pose={life.anniversaryMode ? "balloon" : "dance"} interactive autoplay priority className="hero-companion" />
@@ -154,12 +156,12 @@ export default async function HomePage({
           </div>
           {life.relationshipDays ? (
             <>
-              <h2 className="mt-2 text-2xl font-black">
+              <GlassCard className="days-pane mt-3 rounded-3xl p-4" tint={0.46}><h2 className="text-2xl font-black">
                 我们已经一起走过 <AnimatedNumber value={life.relationshipDays} /> 天啦
               </h2>
               <p className="mt-2 text-sm text-brown/65">
                 {life.relationship?.title}的第 {life.relationshipDays} 天
-              </p>
+              </p></GlassCard>
             </>
           ) : (
             <>
@@ -499,8 +501,9 @@ export default async function HomePage({
 
           {memory && memoryKey && memoryHref && (
             <Card data-journey-card className="memory-paper overflow-hidden p-0">
-              {memory.signed_url && <Link href={memoryHref} data-entry="old-photo" data-journey={memoryKey} className="memory-paper-frame">
+              {memory.signed_url && <Link href={memoryHref} data-entry="old-photo" data-journey={memoryKey} className="memory-paper-frame relative">
                 <MediaImage journeyMark src={memory.signed_url} alt={memory.title} className="aspect-[16/7] w-full" />
+                <GlassCard className="photo-date absolute bottom-3 left-3 rounded-full px-3 py-1.5 text-xs font-bold" tint={0.8}>{formatDate(memory.memory_date)}</GlassCard>
               </Link>}
               <div className="p-5">
                 <div className="flex items-center gap-2 text-nailong-deep">

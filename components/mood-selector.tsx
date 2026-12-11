@@ -1,7 +1,8 @@
 "use client";
 
+import { GlassLens } from "@/components/liquid-glass/glass-lens";
 import Image from "next/image";
-import { useState, type CSSProperties, type KeyboardEvent } from "react";
+import { useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { Check, Heart } from "lucide-react";
 import { saveMoodAction } from "@/app/actions";
 import { MOODS, MOOD_TAGS } from "@/lib/life";
@@ -17,12 +18,18 @@ const messages = [
 ];
 
 export function MoodSelector({ date, mood, returnTo = "/" }: { date: string; mood?: Mood | null; returnTo?: string }) {
+  const group = useRef<HTMLDivElement>(null);
   const [value, setValue] = useState(mood?.value ?? "neutral");
   const [tags, setTags] = useState<string[]>(mood?.tags ?? []);
   const index = MOODS.findIndex((item) => item.value === value);
   const current = MOODS[index];
   function selectMood(next: typeof value) {
     setValue(next);
+    const options = group.current;
+    const option = options?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[MOODS.findIndex(item => item.value === next)];
+    if (options && option && options.scrollWidth > options.clientWidth) {
+      options.scrollLeft = option.offsetLeft - (options.clientWidth - option.offsetWidth) / 2;
+    }
     window.dispatchEvent(new CustomEvent("niwa:mood", { detail: MOODS.find((item) => item.value === next)?.color }));
   }
   function onKey(event: KeyboardEvent<HTMLButtonElement>, i: number) {
@@ -30,7 +37,7 @@ export function MoodSelector({ date, mood, returnTo = "/" }: { date: string; moo
     if (next < 0) return;
     event.preventDefault();
     selectMood(MOODS[next].value);
-    (event.currentTarget.parentElement?.children[next] as HTMLButtonElement)?.focus();
+    event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[next]?.focus();
   }
   return <form action={saveMoodAction} className="mood-composer" style={{ "--mood-color": current.color } as CSSProperties}>
     <input type="hidden" name="date" value={date} /><input type="hidden" name="value" value={value} /><input type="hidden" name="return_to" value={returnTo} />
@@ -39,8 +46,10 @@ export function MoodSelector({ date, mood, returnTo = "/" }: { date: string; moo
       <div key={value} className={`mood-character mood-energy-${index}`}><Image src={current.image} alt={`${current.label}的奶龙`} fill sizes="(max-width: 640px) 170px, 210px" className="object-contain" /></div>
       <div className="mood-stage-copy" aria-live="polite"><span className="eyebrow">HOW ARE YOU, REALLY?</span><p className="mood-current-label">{current.label}</p><p>{messages[index]}</p></div>
     </div>
-    <div className="mood-options" role="radiogroup" aria-label="今天的心情">
+    <div ref={group} className="mood-options" data-glass-host="" role="radiogroup" aria-label="今天的心情">
+      <GlassLens value={value} />
       {MOODS.map((item, i) => <button key={item.value} type="button" role="radio" aria-checked={value === item.value} tabIndex={value === item.value ? 0 : -1} onClick={() => selectMood(item.value)} onKeyDown={(event) => onKey(event, i)} className={cn("mood-option", value === item.value && "is-selected")}>
+        {value === item.value && <span data-glass-highlight="" aria-hidden="true" />}
         <MoodIcon image={item.image} label={item.label} className="mood-option-icon" sizes="64px" /><span>{item.label}</span><span className="mood-option-dot" aria-hidden="true" />
       </button>)}
     </div>

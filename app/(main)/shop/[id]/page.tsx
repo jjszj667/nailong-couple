@@ -97,7 +97,7 @@ export default async function ProductPage({
                   name="request_id"
                   value={crypto.randomUUID()}
                 />
-                <ConfirmSubmitButton className="w-full" message={`申请兑换「${product.name}」将保留 ${product.price} 枚奶龙币，等待管理员确认。确定继续吗？`}>
+                <ConfirmSubmitButton slide className="w-full" message={`申请兑换「${product.name}」将保留 ${product.price} 枚奶龙币，等待管理员确认。确定继续吗？`}>
                   <Sparkles className="size-4" />
                   申请兑换
                 </ConfirmSubmitButton>

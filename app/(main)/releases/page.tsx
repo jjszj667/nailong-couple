@@ -1,3 +1,4 @@
+import { ReleaseDetails } from "@/components/glass/details";
 import { FeatureHero } from "@/components/feature-hero";
 import { Sparkles } from "lucide-react";
 import { getPublishedReleases } from "@/lib/data";
@@ -21,10 +22,7 @@ export default async function ReleasesPage() {
           </div>
           <h2 className="mt-3 text-lg font-black text-brown">{item.title}</h2>
           <p className="mt-2 line-clamp-2 whitespace-pre-wrap text-sm leading-6 text-muted">{item.content}</p>
-          <details className="mt-3 text-sm text-brown">
-            <summary className="cursor-pointer font-bold text-nailong-deep">查看完整更新内容</summary>
-            <p className="mt-3 whitespace-pre-wrap break-words leading-7">{item.content}</p>
-          </details>
+          <ReleaseDetails>{item.content}</ReleaseDetails>
         </Card>
       )) : <EmptyState icon={Sparkles} title="暂时没有更新日志" description="新版本发布后会出现在这里。" />}
     </div>

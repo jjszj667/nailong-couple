@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { PlaybackSwitch, usePlayback } from "@/components/glass/playback";
 import Image from "next/image";
 import { Heart } from "lucide-react";
 import { usePathname } from "next/navigation";
@@ -36,7 +37,8 @@ export function NailongCompanion({ pose = "wave", className, interactive = false
   priority?: boolean;
 }) {
   const [step, setStep] = useState(0);
-  const [paused, setPaused] = useState(false);
+  const enabled = usePlayback();
+  const paused = autoplay && !enabled;
   const root = useRef<HTMLDivElement & HTMLSpanElement>(null);
   const order: NailongPose[] = [pose, ...(Object.keys(poses) as NailongPose[]).filter((item) => item !== pose)];
   const cycle: NailongPose[] = autoplay ? [pose, ...mobileCompanionPoses.filter((item) => item !== pose)] : order;
@@ -78,7 +80,7 @@ export function NailongCompanion({ pose = "wave", className, interactive = false
         {accents}{art}
       </button>
       <span className="nailong-caption">{step ? poses[current].message : "戳戳我，送你一点好心情"}</span>
-      {autoplay && <button type="button" className="companion-pause" aria-pressed={paused} onClick={() => setPaused(value => !value)}>{paused ? "继续播放动作" : "暂停动作轮播"}</button>}
+      {autoplay && <PlaybackSwitch />}
     </div>
   );
 }

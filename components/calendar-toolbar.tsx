@@ -1,5 +1,7 @@
 "use client";
 
+import { DateWheel, EventOptions } from "@/components/glass/date-fields";
+import { GlassDialog, GlassDialogContent, GlassDialogTitle } from "@/components/liquid-glass/glass-dialog";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
@@ -39,7 +41,7 @@ export function CalendarToolbar({
 }: CalendarToolbarProps) {
   const router = useRouter();
   const jumpDialog = useRef<HTMLDialogElement>(null);
-  const eventDialog = useRef<HTMLDialogElement>(null);
+  const [eventOpen, setEventOpen] = useState(false);
   const [jumpYear, setJumpYear] = useState(year);
   const [jumpMonth, setJumpMonth] = useState(month);
   const [eventDate, setEventDate] = useState(defaultEventDate);
@@ -94,7 +96,7 @@ export function CalendarToolbar({
           </Link>
           <button
             type="button"
-            onClick={() => eventDialog.current?.showModal()}
+            onClick={() => setEventOpen(true)}
             className="pill-button min-h-11 px-4 text-sm"
           >
             <Plus className="size-4" /> 添加纪念日
@@ -154,12 +156,9 @@ export function CalendarToolbar({
         </div>
       </AnimatedDialog>
 
-      <AnimatedDialog
-        ref={eventDialog}
-        className="m-auto max-h-[calc(100dvh_-_1.25rem)] w-[calc(100%_-_1.25rem)] max-w-lg overflow-y-auto rounded-[1.75rem] border border-line bg-milk p-0 text-brown shadow-2xl backdrop:bg-brown/35"
-        aria-label="添加纪念日"
-      >
-        <div className="p-5 sm:p-6">
+      <GlassDialog open={eventOpen} onOpenChange={setEventOpen}>
+        <GlassDialogContent aria-label="添加纪念日" className="jj-event-dialog" tint={0.87}>
+        <div className="jj-event-body">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3">
               <span className="flex size-11 items-center justify-center rounded-2xl bg-rose-100 text-rose-500">
@@ -167,12 +166,12 @@ export function CalendarToolbar({
               </span>
               <div>
                 <p className="text-xs font-bold text-nailong-deep">OUR SPECIAL DAY</p>
-                <h2 className="mt-0.5 text-xl font-black">添加纪念日</h2>
+                <GlassDialogTitle>添加纪念日</GlassDialogTitle>
               </div>
             </div>
             <button
               type="button"
-              onClick={() => closeDialog(eventDialog)}
+              onClick={() => setEventOpen(false)}
               className="flex size-11 shrink-0 items-center justify-center rounded-full bg-stone-100 text-muted"
               aria-label="关闭添加纪念日界面"
             >
@@ -206,25 +205,8 @@ export function CalendarToolbar({
                 onChange={(event) => setEventDate(event.target.value)}
               />
             </label>
-            <div className="grid grid-cols-1 gap-3 min-[390px]:grid-cols-2">
-              <label className="text-sm font-bold">
-                类型
-                <select name="event_type" className="field mt-2" defaultValue="anniversary">
-                  <option value="anniversary">纪念日</option>
-                  <option value="birthday">生日</option>
-                  <option value="travel">旅行</option>
-                  <option value="date">约会</option>
-                  <option value="special">特别的一天</option>
-                </select>
-              </label>
-              <label className="text-sm font-bold">
-                重复
-                <select name="repeat_type" className="field mt-2" defaultValue="yearly">
-                  <option value="yearly">每年重复</option>
-                  <option value="none">仅这一次</option>
-                </select>
-              </label>
-            </div>
+            {eventDate && <DateWheel value={eventDate} onChange={setEventDate} />}
+            <EventOptions initialRepeat="yearly" />
             <label className="block text-sm font-bold">
               想记住的细节（可选）
               <textarea
@@ -243,7 +225,8 @@ export function CalendarToolbar({
             </SubmitButton>
           </form>
         </div>
-      </AnimatedDialog>
+      </GlassDialogContent>
+      </GlassDialog>
     </>
   );
 }
