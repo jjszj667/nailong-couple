@@ -20,7 +20,7 @@ try {
     };
     const button = name => page.getByRole("button", {name, exact: true});
     try {
-      await page.goto(base + "/design-preview", {waitUntil:"networkidle", timeout:60000});
+      await page.goto(base + "/design-preview?lab=1", {waitUntil:"networkidle", timeout:60000});
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await shot("home");
       console.log("rendered glass",width,await page.locator("[data-glass-ready]").count());
@@ -66,7 +66,11 @@ try {
       await page.mouse.down();
       await page.mouse.move(track.x+track.width*0.24,y,{steps:4});
       await page.mouse.up();
-      await page.waitForTimeout(500);
+      // A second gesture must start on the thumb after the partial drag springs back.
+      await page.waitForFunction(() => {
+        const track = document.querySelector('[role="slider"]');
+        return track?.getAttribute("aria-valuenow") === "0" && !track.hasAttribute("data-glass-traveling");
+      });
       assert.ok(await slide.isVisible());
       await page.mouse.move(track.x+22,y);
       await page.mouse.down();

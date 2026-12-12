@@ -26,21 +26,7 @@ export default async function ShopPage({
   const balance = data.wallet?.available_balance ?? 0;
   return (
     <main data-feature="shop" className="page-shell feature-page py-7 sm:py-10">
-      <FeatureHero feature="shop">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-wider text-nailong-deep">
-            Reward shop
-          </p>
-          <h1 className="mt-1 text-3xl font-black">把认真吃饭换成快乐</h1>
-          <p className="mt-2 text-sm text-muted">
-            这里的每件奖励，都是我们之后要一起做的事。
-          </p>
-        </div>
-        <div className="shop-balance rounded-3xl bg-white/70 px-5 py-4">
-          <p className="text-xs text-muted">当前可用</p>
-          <Coin value={balance} className="mt-1 text-2xl text-brown" />
-        </div>
-      </FeatureHero>
+      <FeatureHero feature="shop"><h1>快乐商店</h1><div className="shop-balance">可用 <Coin value={balance} /></div></FeatureHero>
       <Flash error={flash.error} />
       {data.products.length ? (
         <section className="shop-grid grid gap-5 sm:grid-cols-2 lg:grid-cols-3">

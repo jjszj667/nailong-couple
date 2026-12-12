@@ -18,16 +18,8 @@ export default async function WalletPage() {
   const { wallet, transactions, partner } = await getWalletData();
   return (
     <main data-feature="wallet" className="page-shell feature-page py-7 sm:py-10">
-      <FeatureHero feature="wallet">
-        <p className="text-xs font-bold uppercase tracking-wider text-nailong-deep">
-          Nailong wallet
-        </p>
-        <h1 className="mt-1 text-3xl font-black text-brown">奶龙币钱包</h1>
-        <p className="mt-2 text-sm text-muted">
-          每一枚奶龙币从哪里来、去了哪里，都清清楚楚。
-        </p>
-      </FeatureHero>
-      <section className="grid gap-4 sm:grid-cols-3">
+      <FeatureHero feature="wallet"><h1>奶龙币钱包</h1></FeatureHero>
+      <section className="wallet-summary grid gap-4 sm:grid-cols-3">
         <Card className="bg-brown text-white sm:col-span-3">
           <p className="text-sm text-white/65">总奶龙币</p>
           <p className="mt-2 text-4xl font-black">

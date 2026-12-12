@@ -17,7 +17,7 @@ try {
     const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: "no-preference" });
     const page = await context.newPage();
     observeConsole(page, results.browserErrors, results.driverWarnings);
-    await page.goto(`${base}/design-preview`, { waitUntil: "networkidle" });
+    await page.goto(`${base}/design-preview?lab=1`, { waitUntil: "networkidle" });
     await page.evaluate(() => document.fonts.ready);
     await record(`layout ${width}px`, async () => {
       assert.equal(await page.locator('[role="radio"]').count(), 7);
@@ -69,7 +69,7 @@ try {
     await record(`reward distinction and real confirmation form submit ${width}px`, async () => {
       await page.getByRole("button", { name: "预览准时签到反馈" }).click();
       assert.equal(await page.locator('.feedback-stage').getAttribute('data-kind'), "normal");
-      assert.equal(await page.locator('[data-wallet-target] .animated-number').getAttribute('aria-label'), '138');
+      assert.equal(await page.locator('.design-lab [data-wallet-target] .animated-number').getAttribute('aria-label'), '138');
       await page.getByRole("button", { name: "预览补签反馈" }).click();
       assert.equal(await page.locator('.feedback-stage').getAttribute('data-kind'), "makeup");
       assert.equal(await page.locator('[data-wallet-target] .animated-number').getAttribute('aria-label'), '143');
@@ -94,7 +94,7 @@ try {
   }
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
   const page = await context.newPage();
-  await page.goto(`${base}/design-preview`, { waitUntil: "networkidle" });
+  await page.goto(`${base}/design-preview?lab=1`, { waitUntil: "networkidle" });
   await record("reduced-motion disables parallax and reward flight", async () => {
     assert.equal(await page.locator('.motion-environment').getAttribute('data-paused'), "true");
     await page.getByRole('button', { name: '预览准时签到反馈' }).click();

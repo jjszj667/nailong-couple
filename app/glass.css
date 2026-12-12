@@ -28,9 +28,6 @@
   .login-fields { animation: niwa-title .44s var(--motion-enter) both; }
   .login-fields:nth-child(2) { animation-delay: 85ms; }
 }
-.login-panel > div:last-child {
-  background: radial-gradient(ellipse at 100% 5%, #ffe1b055, transparent 65%), linear-gradient(135deg,#fff9e9,#fffdf8 60%,#fff0e0);
-}
 .login-fields { display: grid; min-width: 0; gap: 8px; font-size: 14px; font-weight: 600; }
 .login-fields > [data-glass-host] { width: 100%; min-width: 0; }
 .login-fields input { font-weight: 400; color: var(--brown); }

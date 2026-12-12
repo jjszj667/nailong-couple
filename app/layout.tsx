@@ -7,6 +7,8 @@ import "./niwa.css";
 import "./mobile-motion.css";
 import "./home-journeys.css";
 import "./glass.css";
+import "./lagoon.css";
+import "./interior.css";
 import { MotionEnvironment } from "@/components/motion/environment";
 
 const notoSans = Noto_Sans_SC({

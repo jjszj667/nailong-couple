@@ -1,5 +1,7 @@
 import "server-only";
 
+import { currentRelease, siteRelease, withSiteRelease } from "@/lib/site-release";
+
 import { createClient } from "@/lib/supabase/server";
 import { requireAdmin, requireUser } from "@/lib/auth";
 import { resolvePartnerProfile } from "@/lib/life";
@@ -413,11 +415,11 @@ export async function getLatestUnreadRelease() {
   const { data: release, error } = await supabase.from("release_announcements")
     .select("*").eq("status", "published").lte("published_at", new Date().toISOString())
     .order("published_at", { ascending: false }).limit(1).maybeSingle();
-  if (error || !release) return null;
+  if (error || !release) return siteRelease;
   const { data: receipt, error: readError } = await supabase.from("release_announcement_reads")
     .select("read_at").eq("user_id", profile.id).eq("announcement_id", release.id).maybeSingle();
-  if (readError || receipt) return null;
-  return release as ReleaseAnnouncement;
+  if (readError) return null;
+  return currentRelease(release as ReleaseAnnouncement, Boolean(receipt));
 }
 
 export async function getPublishedReleases() {
@@ -426,8 +428,10 @@ export async function getPublishedReleases() {
   const { data, error } = await supabase.from("release_announcements")
     .select("*").eq("status", "published").lte("published_at", new Date().toISOString())
     .order("published_at", { ascending: false });
-  if (error) throw new Error("更新日志暂时无法读取，请稍后重试。");
-  return (data ?? []) as ReleaseAnnouncement[];
+  return {
+    releases: withSiteRelease((data ?? []) as ReleaseAnnouncement[]),
+    historyUnavailable: Boolean(error),
+  };
 }
 
 export async function getAdminReleases() {

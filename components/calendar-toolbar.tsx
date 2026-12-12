@@ -165,7 +165,6 @@ export function CalendarToolbar({
                 <CalendarHeart className="size-5" />
               </span>
               <div>
-                <p className="text-xs font-bold text-nailong-deep">OUR SPECIAL DAY</p>
                 <GlassDialogTitle>添加纪念日</GlassDialogTitle>
               </div>
             </div>

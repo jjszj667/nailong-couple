@@ -22,14 +22,7 @@ export default async function StoryPage() {
   const data = await getStoryData();
   return (
     <main data-feature="story" className="page-shell feature-page max-w-4xl py-7 sm:py-10">
-      <FeatureHero feature="story"><div>
-          <p className="text-xs font-bold text-nailong-deep">OUR STORY</p>
-          <h1 className="mt-2 text-3xl font-black text-brown">我们的故事</h1>
-          <p className="mt-2 text-sm leading-6 text-muted">
-            只有被我们认真标记的重要日子，才会留在这条时间线上。
-          </p>
-        </div>
-      </FeatureHero>
+      <FeatureHero feature="story"><h1>我们的故事</h1></FeatureHero>
       {data.relationshipDays !== null && <AnniversaryMoment title="我们的故事，已经走过" days={data.relationshipDays} />}
 
       {data.events.length ? (

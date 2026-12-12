@@ -87,51 +87,9 @@ export default async function CalendarPage({
 
   return (
     <main data-feature="calendar" className="page-shell feature-page py-6 sm:py-10">
-      <FeatureHero feature="calendar">
-        <p className="text-xs font-bold text-nailong-deep">OUR TIME</p>
-        <h1 className="mt-1 text-3xl font-black text-brown">我们的日历</h1>
-        <p className="mt-2 text-sm text-muted">
-          心情、吃饭、纪念日和一句话，都从同一条时间线回看。
-        </p>
-      </FeatureHero>
+      <FeatureHero feature="calendar"><h1>我们的日历</h1></FeatureHero>
       <Flash ok={query.ok} error={query.error} />
-      <div className="mb-6 grid gap-4 lg:grid-cols-[1.15fr_.85fr]">
-        <MoodTrend moods={data.recentMoods} dates={data.trendDates} />
-        <Card className="bg-gradient-to-br from-amber-50 to-rose-50">
-          <p className="text-xs font-bold text-nailong-deep">纪念日提醒</p>
-          <h2 className="mt-1 text-lg font-black text-brown">日子快到啦</h2>
-          {reminders.length ? (
-            <div className="mt-3 space-y-2">
-              {reminders.map((item) => (
-                <Link
-                  key={item.event.id}
-                  href={`/calendar/${item.occurrence}`}
-                  className={`flex items-center justify-between gap-3 rounded-2xl p-3 ${item.reminderLevel === "today" ? "bg-rose-100" : item.reminderLevel === "soon" ? "bg-orange-100" : "bg-amber-100"}`}
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-bold text-brown">
-                      ❤️ {item.title}
-                    </p>
-                    <p className="mt-0.5 text-xs text-muted">
-                      {item.daysAway === 0
-                        ? "今天就是这个特别的日子 ❤️"
-                        : item.daysAway <= 3
-                          ? `还有 ${item.daysAway} 天就是这个特别的日子啦`
-                          : `再过 ${item.daysAway} 天，就是这个特别的日子啦`}
-                    </p>
-                  </div>
-                  <ChevronRight className="size-4 shrink-0 text-muted" />
-                </Link>
-              ))}
-            </div>
-          ) : (
-            <p className="mt-3 text-sm leading-6 text-muted">
-              最近 7 天没有纪念日提醒，下一个特别日子仍会显示在日历里。
-            </p>
-          )}
-        </Card>
-      </div>
-      <div className="grid gap-6 xl:grid-cols-[1.15fr_.85fr]">
+      <div className="calendar-layout">
         <Card className="min-w-0 overflow-hidden p-3 sm:p-6">
           <CalendarToolbar
             key={data.bounds.month}
@@ -166,6 +124,7 @@ export default async function CalendarPage({
                       key={date}
                       href={`/calendar/${date}`}
                       data-calendar-day={date}
+                      aria-label={[formatDate(date), events[0]?.title, dayMoods.length ? "有心情记录" : "", completed === 2 ? "两餐完成" : ""].filter(Boolean).join("，")}
                       data-selected={selected || undefined}
                       id={`day-${date}`}
                       transitionTypes={["nav-forward"]}
@@ -176,7 +135,7 @@ export default async function CalendarPage({
                       >
                         {Number(date.slice(-2))}
                       </span></SharedVisual>
-                      <div className="mt-1 flex flex-wrap items-center gap-1">
+                      <div className="mt-1 flex flex-wrap items-center justify-center gap-1 sm:justify-start">
                         {dayMoods.slice(0, 2).map((mood) => {
                           const owner = data.members.find(
                             (member) => member.id === mood.user_id,
@@ -202,7 +161,7 @@ export default async function CalendarPage({
                         )}
                       </div>
                       {events[0] && (
-                        <p className="mt-1 truncate text-[9px] font-semibold text-rose-600 sm:text-[10px]">
+                        <p className="mt-1 hidden truncate text-[11px] font-semibold text-rose-600 sm:block">
                           {events[0].title}
                         </p>
                       )}
@@ -229,15 +188,12 @@ export default async function CalendarPage({
           </div>
         </Card>
 
-        <div className="space-y-5">
+        <div className="calendar-context">
           {data.selectedDate && data.day ? (
             <>
               <Card>
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="text-xs font-bold text-nailong-deep">
-                      DAY DETAIL
-                    </p>
                     <h2 className="mt-1 text-xl font-black text-brown">
                       {formatDate(data.selectedDate)}
                     </h2>
@@ -522,15 +478,21 @@ export default async function CalendarPage({
                 </form>
               </Card>
             </>
-          ) : (
-            <Card className="py-14 text-center">
-              <CalendarHeart className="mx-auto size-10 text-nailong-deep" />
-              <h2 className="mt-4 font-black text-brown">点一天看看</h2>
-              <p className="mt-2 text-sm leading-6 text-muted">
-                这里会显示当天的心情、吃饭照片、今日一句和特别事件。
-              </p>
+          ) : null}
+          {(!data.selectedDate || reminders.length > 0) && (
+            <Card>
+              <h2 className="mb-3 text-lg font-bold">纪念日提醒</h2>
+              {reminders.length ? reminders.map(item => (
+                <Link key={item.event.id} href={`/calendar/${item.occurrence}`} className="calendar-reminder">
+                  <CalendarHeart size={18} />
+                  <span>{item.title}</span>
+                  <small>{item.daysAway ? `还有 ${item.daysAway} 天` : "今天"}</small>
+                  <ChevronRight size={16} />
+                </Link>
+              )) : <p className="text-sm text-muted">未来 7 天没有纪念日。</p>}
             </Card>
           )}
+          <MoodTrend moods={data.recentMoods} dates={data.trendDates} />
         </div>
       </div>
     </main>

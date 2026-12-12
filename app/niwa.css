@@ -65,14 +65,8 @@ button:active:not(:disabled),summary:active { scale: .97; }
 .feature-dock a { border-radius: 18px; min-height: 65px; color: var(--muted); }
 .feature-dock a:hover,.feature-dock a[aria-current="page"] { background: #fff5d4; color: #825504; }
 .feature-dock a:active { transform: scale(.92); }
-.home-hero { position: relative; background: radial-gradient(ellipse at 90% 10%,#fffbe3,transparent 55%),linear-gradient(120deg,#fff0ae,#ffda69) !important; border-color: #f1d582; box-shadow: 0 20px 50px #d6a12d16 !important; padding: 56px !important; }
-.home-hero:has(.text-rose-400) { background: radial-gradient(at top right,#fff7e3,transparent 65%),linear-gradient(125deg,#ffe8da,#ffdce3) !important; }
-.hero-accent { color: #9e6300; }.hero-description { color: #78592e; font-size: 15px; }
-.home-hero .pill-button { background: #47301b; color: #fff9e9; }
-.home-hero .pill-button:hover { background: #6b4721; }
-.home-hero .hero-companion { position: relative; z-index: 1; }
-.home-hero { overflow: clip; }
-.home-hero::before,.feature-hero::before { content: ''; position: absolute; width: 300px; height: 300px; border: 1px solid #ffffff90; border-radius: 50%; right: -80px; top: -80px; pointer-events: none; }
+
+.feature-hero::before { content: ''; position: absolute; width: 300px; height: 300px; border: 1px solid #ffffff90; border-radius: 50%; right: -80px; top: -80px; pointer-events: none; }
 .home-hero h1,.feature-hero h1 { animation: niwa-title var(--motion-slow) var(--motion-enter) both; }
 .hero-companion .nailong-art { animation: character-greet 1.2s var(--motion-spring) 1; }
 .nailong-caption { background: #fffdf4d9; color: #725b37; border: 1px solid #ffffffb0; }
@@ -147,7 +141,7 @@ a:active .soft-card,.explore-tile:active { scale: .98; }.animated-number { font-
 .anniversary-number { font-size: clamp(40px,7vw,72px); font-weight: 900; line-height: 1.2; color: #a44960; letter-spacing: -.05em; }
 .anniversary-card[data-special-day="true"] { background: radial-gradient(at 50% 0,#fff8da,transparent 70%),linear-gradient(125deg,#ffdfb9,#ffd4df); box-shadow: 0 12px 38px #c16b7520; }
 .anniversary-card[data-special-day="true"] .anniversary-art { animation: niwa-special-day var(--motion-cinematic) var(--motion-spring) 2; }
-.login-panel { animation: niwa-hero var(--motion-cinematic) var(--motion-enter) both; }.login-panel form > label { animation: niwa-title var(--motion-slow) var(--motion-enter) both; }.login-panel form > label:nth-child(2) { animation-delay: 90ms; }
+
 @keyframes niwa-special-day { 40% { transform: translateY(-8px) rotate(5deg) scale(1.05); } }
 .anniversary-card .anniversary-art { position: absolute; right: 18px; bottom: 18px; width: 95px; }.anniversary-card p { max-width: calc(100% - 95px); }
 .shop-grid > a { min-width: 0; }.shop-product { border-radius: 30px; }.shop-product .shared-visual { overflow: hidden; border-radius: 22px; }
@@ -157,7 +151,7 @@ a:active .soft-card,.explore-tile:active { scale: .98; }.animated-number { font-
 [data-feature="wallet"] section:first-of-type .soft-card:first-child { background: linear-gradient(115deg,#5d4026,#8b5b26); border-color: #bd955c; box-shadow: 0 16px 40px #78512226; }
 .admin-nav { background: #fffdf5; border-color: #ead9b9; }.admin-nav a[aria-current="page"] { background: #ffe9a3; color: #664409; box-shadow: inset 0 0 0 1px #f2cf70; }
 .admin-heading { border-bottom: 1px solid #eadcc5; padding-bottom: 18px; }
-.login-panel { box-shadow: 0 25px 90px #b1813020; border-color: #eadcc5; }.login-welcome { background: radial-gradient(at 50% 0,#fffbe8,transparent 55%),linear-gradient(140deg,#fff0ad,#ffdc72); }
+
 .day-companion { background: #edf1ff; border: 1px solid #dfe4f4; }.profile-menu a:hover > span:first-child { transform: rotate(-6deg) scale(1.08); }.profile-menu a > span:first-child { transition: transform var(--motion-normal) var(--motion-spring); }
 ::view-transition { pointer-events: none; }
 ::view-transition-group(.niwa-morph) { animation-duration: var(--motion-slow); animation-timing-function: var(--motion-enter); }
@@ -189,10 +183,10 @@ a:active .soft-card,.explore-tile:active { scale: .98; }.animated-number { font-
 @keyframes niwa-coin-flight { 0% { opacity: 0; transform: translate(0,10px) scale(.6) rotate(-25deg); } 20% { opacity: 1; } 65% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--flight-x,100px),var(--flight-y,-80px)) scale(.45) rotate(160deg); } }
 @keyframes niwa-story-pose { from { transform: rotate(-4deg) scale(.95); } to { transform: rotate(5deg) scale(1.06); } }
 @keyframes niwa-story-focus { from { opacity: .5; transform: translateY(28px); } to { opacity: 1; transform: none; } }
-@media (max-width:1023px) { .home-hero { padding: 40px !important; }.home-hero > .relative.grid { grid-template-columns: minmax(0,1fr) 250px; } }
+
 @media (max-width:767px) {
   .page-shell { width: min(100% - 28px,1180px); }.feature-dock { padding-top: 10px; }
-  .home-hero { padding: 28px !important; }.home-hero > .relative.grid { grid-template-columns: minmax(0,1fr) 170px; }
+
   .story-scroll { grid-template-columns: 1fr; gap: 10px; margin-block: 30px; }.story-scroll-visual { position: relative; top: auto; min-height: 230px; padding: 24px; }.story-scroll-visual .nailong-figure { width: 155px; }.story-scroll-copy { padding-block: 0; }.story-step { padding: 24px; }
   .niwa-dialog { width: calc(100% - 16px); max-width: none; margin: auto 8px max(8px,env(safe-area-inset-bottom)); border-radius: 28px; max-height: 88dvh; }
   .niwa-dialog[open] { animation-name: niwa-sheet-in; }.niwa-dialog[data-closing="true"] { animation-name: niwa-sheet-out; }
@@ -205,7 +199,7 @@ a:active .soft-card,.explore-tile:active { scale: .98; }.animated-number { font-
 @keyframes niwa-sheet-in { from { opacity: .5; transform: translateY(70px); } to { opacity: 1; transform: none; } }
 @keyframes niwa-sheet-out { to { opacity: 0; transform: translateY(35px); } }
 @media (max-width:479px) {
-  .home-hero > .relative.grid { display: flex; flex-direction: column; }.hero-companion { width: 205px; }
+
   .feature-hero { grid-template-columns: minmax(0,1fr) 90px; padding: 25px 19px; }.feature-hero h1 { font-size: 27px; }.feature-hero-scene { width: 90px; height: 110px; }.feature-character { width: 95px; }.feature-caption { display: none; }
   .mood-options { grid-template-columns: repeat(7,minmax(43px,1fr)); overflow-x: auto; }.mood-current-label { font-size: 23px !important; }
   .feedback-stage .reward-target { font-size: 13px; padding: 8px 12px; }

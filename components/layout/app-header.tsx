@@ -1,34 +1,24 @@
-import Image from "next/image";
+import { Brand } from "@/components/layout/brand";
+import { SkySwitch } from "@/components/glass/sky";
 import Link from "next/link";
-import { ShieldCheck } from "lucide-react";
+import { FeatureDock } from "@/components/feature-dock";
 import { DesktopNav } from "@/components/layout/desktop-nav";
 import type { Profile } from "@/types/database";
 import { MediaImage } from "@/components/ui/media-image";
 import { getPublicImageUrl } from "@/lib/utils";
 
-export function AppHeader({ profile }: { profile: Profile }) {
+export function AppHeader({ profile, today }: { profile: Profile; today: string }) {
   const avatar = getPublicImageUrl("avatars", profile.avatar_url);
   return (
     <header className="app-header sticky top-0 z-40 border-b border-line/70 bg-cream/85 backdrop-blur-xl">
-      <div className="page-shell flex h-20 items-center justify-between">
-        <Link href="/" className="flex items-center gap-2.5 font-extrabold tracking-tight text-brown">
-          <Image src="/nailong/nailong-3d.png" alt="" width={34} height={34} className="size-9 object-contain" />
-          <span>JJ的快乐小屋</span>
-        </Link>
+      <div className="page-shell header-row">
+        <Link href="/"><Brand /></Link>
         <DesktopNav admin={profile.role === "admin"} />
-        <div className="flex items-center gap-2.5">
-          {profile.role === "admin" && (
-            <Link
-              href="/admin"
-              aria-label="打开管理后台"
-              className="flex size-10 items-center justify-center rounded-full bg-brown text-white shadow-sm sm:size-auto sm:gap-1.5 sm:px-3 sm:py-1.5 sm:text-xs sm:font-semibold"
-            >
-              <ShieldCheck className="size-4 sm:size-3.5" />
-              <span className="hidden sm:inline">管理后台</span>
-            </Link>
-          )}
-          <Link href="/profile" aria-label="个人中心">
-            <MediaImage src={avatar} alt={profile.nickname} className="size-10 rounded-full border-2 border-white shadow-sm" />
+        <div className="header-actions flex items-center gap-2.5">
+          <SkySwitch />
+          <FeatureDock admin={profile.role === "admin"} today={today} />
+          <Link href="/profile" aria-label="个人中心" className="hidden md:block">
+            <MediaImage src={avatar} alt={profile.nickname || "我的头像"} className="size-10 rounded-full border-2 border-white shadow-sm" />
           </Link>
         </div>
       </div>

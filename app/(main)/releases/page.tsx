@@ -1,3 +1,4 @@
+import { siteRelease } from "@/lib/site-release";
 import { ReleaseDetails } from "@/components/glass/details";
 import { FeatureHero } from "@/components/feature-hero";
 import { Sparkles } from "lucide-react";
@@ -8,11 +9,9 @@ import { EmptyState } from "@/components/ui/empty-state";
 export const metadata = { title: "更新日志" };
 
 export default async function ReleasesPage() {
-  const releases = await getPublishedReleases();
+  const { releases, historyUnavailable } = await getPublishedReleases();
   return <main className="page-shell max-w-4xl py-7 sm:py-10">
-    <FeatureHero feature="releases"><p className="text-xs font-bold text-nailong-deep">WHAT IS NEW</p>
-    <h1 className="mt-1 text-3xl font-black text-brown">更新日志</h1>
-    <p className="mt-2 text-sm text-muted">小屋里的每一次新变化，都记在这里。</p></FeatureHero>
+    <FeatureHero feature="releases"><h1>更新日志</h1></FeatureHero>
     <div className="mt-7 space-y-4">
       {releases.length ? releases.map((item) => (
         <Card key={item.id}>
@@ -21,10 +20,13 @@ export default async function ReleasesPage() {
             <time className="text-xs text-muted">{item.published_at ? new Date(item.published_at).toLocaleDateString("zh-CN", { timeZone: "Asia/Shanghai" }) : ""}</time>
           </div>
           <h2 className="mt-3 text-lg font-black text-brown">{item.title}</h2>
-          <p className="mt-2 line-clamp-2 whitespace-pre-wrap text-sm leading-6 text-muted">{item.content}</p>
-          <ReleaseDetails>{item.content}</ReleaseDetails>
+          {item.id === siteRelease.id ? <div className="release-text">{item.content}</div> : <>
+            <p className="mt-2 line-clamp-2 whitespace-pre-wrap text-sm leading-6 text-muted">{item.content}</p>
+            <ReleaseDetails>{item.content}</ReleaseDetails>
+          </>}
         </Card>
       )) : <EmptyState icon={Sparkles} title="暂时没有更新日志" description="新版本发布后会出现在这里。" />}
+      {historyUnavailable && <p role="status" className="text-sm text-muted">暂时无法加载历史公告，稍后再试。</p>}
     </div>
   </main>;
 }

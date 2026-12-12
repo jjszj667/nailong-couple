@@ -19,15 +19,7 @@ export default async function OrdersPage({
   const [orders, flash] = await Promise.all([getOrders(), searchParams]);
   return (
     <main data-feature="orders" className="page-shell feature-page py-7 sm:py-10">
-      <FeatureHero feature="orders">
-        <p className="text-xs font-bold uppercase tracking-wider text-nailong-deep">
-          My rewards
-        </p>
-        <h1 className="mt-1 text-3xl font-black text-brown">我的兑换</h1>
-        <p className="mt-2 text-sm text-muted">
-          每一次申请、确认和兑现都会留在这里。
-        </p>
-      </FeatureHero>
+      <FeatureHero feature="orders"><h1>我的兑换</h1></FeatureHero>
       <Flash {...flash} />
       {orders.length ? (
         <div className="space-y-3">

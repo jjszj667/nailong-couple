@@ -32,17 +32,7 @@ export function MoodTrend({
           : "rounded-3xl bg-gradient-to-br from-white to-amber-50 p-4 sm:p-5"
       }
     >
-      <div className="flex items-end justify-between gap-3">
-        <div>
-          <p className="text-xs font-bold text-nailong-deep">最近 7 天</p>
-          {!compact && (
-            <h2 className="mt-1 text-lg font-black text-brown">这一周的心情</h2>
-          )}
-        </div>
-        <Link href="/calendar" className="text-xs font-bold text-muted">
-          查看全部
-        </Link>
-      </div>
+      {!compact && <h2 className="text-lg font-black text-brown">最近 7 天的心情</h2>}
       <div className="mt-3 grid grid-cols-7 gap-1 sm:gap-2">
         {dates.map((day) => {
           const mood = moods.find((item) => item.mood_date === day.date);
@@ -79,6 +69,7 @@ export function MoodTrend({
           );
         })}
       </div>
+      {compact && <Link href="/calendar" className="block pt-2 text-right text-sm text-muted">查看日历 →</Link>}
       {!compact && (
         <p className="mt-3 text-center text-xs text-muted">
           这一周留下了 {recorded} 个心情。

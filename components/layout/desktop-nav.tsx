@@ -11,10 +11,10 @@ export function DesktopNav({ admin }: { admin: boolean }) {
   const route = usePathname();
   const pathname = route === "/design-preview" ? "/" : route;
   const items = [
-    { href: "/", label: "小屋首页", icon: Home },
-    { href: "/checkin", label: admin ? "她的签到" : "每日签到", icon: Camera },
-    { href: admin ? "/admin/products" : "/shop", label: admin ? "商品管理" : "快乐商店", icon: admin ? Boxes : ShoppingBag },
-    { href: "/calendar", label: "我们的日历", icon: CalendarDays },
+    { href: "/", label: "首页", icon: Home },
+    { href: "/checkin", label: admin ? "她的签到" : "签到", icon: Camera },
+    { href: admin ? "/admin/products" : "/shop", label: admin ? "商品管理" : "商店", icon: admin ? Boxes : ShoppingBag },
+    { href: "/calendar", label: "日历", icon: CalendarDays },
   ];
   return <nav className="desktop-nav hidden items-center gap-1 md:flex" aria-label="桌面导航">{items.map(({ href, label, icon: Icon }) => {
     const active = href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);

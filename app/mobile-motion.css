@@ -60,8 +60,7 @@
   .birthday-art .birthday-cake-heart { top: 24px; left: 38px; font-size: 20px; }
 }
 @media (max-width:479px) {
-  .home-hero .hero-companion { order: -1; width: 220px; }
-  .home-hero > .relative.grid { gap: 18px; }
+
   .feature-hero { grid-template-columns: minmax(0,1fr) 118px; padding: 22px 16px; }
   .feature-hero h1 { font-size: 25px; }
   .feature-hero-scene { width: 118px; height: 145px; }

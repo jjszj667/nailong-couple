@@ -17,13 +17,13 @@ try {
     const context = await browser.newContext({ viewport: { width, height: 844 }, isMobile: width < 768, hasTouch: true, reducedMotion: "no-preference" });
     const page = await context.newPage();
     observeConsole(page, results.errors, results.driverWarnings);
-    await page.goto(`${base}/design-preview`, { waitUntil: "networkidle" });
+    await page.goto(`${base}/design-preview?lab=1`, { waitUntil: "networkidle" });
     const hero = page.locator(".hero-companion");
     await hero.scrollIntoViewIfNeeded();
     await page.waitForTimeout(750);
     await record(`visible first-screen character moves without hover ${width}px`, async () => {
       assert.equal(await hero.getAttribute("data-awake"), "true");
-      assert.equal(await hero.getAttribute("data-pose"), "dance");
+      assert.equal(await hero.getAttribute("data-pose"), "cuddle");
       const art = hero.locator(".nailong-art");
       assert.equal(await art.evaluate(el => getComputedStyle(el).animationIterationCount), "infinite");
       assert.equal(await art.evaluate(el => getComputedStyle(el).animationPlayState), "running");
@@ -35,12 +35,15 @@ try {
       await page.screenshot({ path: path.join(out, `arrival-${width}.png`) });
     });
     await record(`touch changes image, and manual pause works ${width}px`, async () => {
-      await hero.locator(".nailong-figure").tap();
-      assert.equal(await hero.getAttribute("data-pose"), "balloon");
       await hero.getByRole("switch", { name: "自动轮播动作" }).tap();
       await page.waitForFunction(() => document.querySelector(".hero-companion")?.getAttribute("data-awake") === "false");
       assert.equal(await hero.getAttribute("data-awake"), "false");
       assert.equal(await hero.locator(".nailong-art").evaluate(el => getComputedStyle(el).animationPlayState), "paused");
+      // Compare while paused so the six-second timer cannot race a touch on a slow GPU.
+      const before = await hero.getAttribute("data-pose");
+      await hero.locator(".nailong-figure").tap();
+      assert.notEqual(await hero.getAttribute("data-pose"), before);
+      if (before === "cuddle") assert.equal(await hero.getAttribute("data-pose"), "bubbles");
       await hero.getByRole("switch", { name: "自动轮播动作" }).tap();
       await page.waitForFunction(() => document.querySelector(".hero-companion")?.getAttribute("data-awake") === "true");
       assert.equal(await hero.getAttribute("data-awake"), "true");
@@ -57,8 +60,9 @@ try {
       assert.equal(await hero.getAttribute("data-awake"), "false");
       const feature = page.locator('[data-feature="checkin"] .feature-character').first();
       await feature.scrollIntoViewIfNeeded();
-      await page.waitForTimeout(300);
-      assert.equal(await feature.getAttribute("data-pose"), "chef");
+      await page.waitForFunction(() => document.querySelector('[data-feature="checkin"] .feature-character')?.closest(".feature-hero")?.classList.contains("is-revealed"));
+      await feature.evaluate(el => Promise.all(el.closest(".feature-hero").getAnimations().map(animation => animation.finished)));
+      assert.equal(await feature.getAttribute("data-pose"), "rice");
       assert.ok((await feature.boundingBox()).width >= 118);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await gallery.scrollIntoViewIfNeeded();
@@ -84,8 +88,9 @@ try {
         await page.waitForFunction(() => document.querySelector(".hero-companion")?.getAttribute("data-awake") === "true");
       });
       await page.goto(`${base}/login`, { waitUntil: "networkidle" });
-      await record("mobile login retains form and visible birthday character", async () => {
+      await record("mobile login retains form and visible companion", async () => {
         assert.equal(await page.locator('input[type="email"]').count(), 1);
+        assert.equal(await page.locator(".login-companion").isVisible(), true);
         assert.equal(await page.locator('input[autocomplete="current-password"]').count(), 1);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
         await page.screenshot({ path: path.join(out, "login-390.png"), fullPage: true });

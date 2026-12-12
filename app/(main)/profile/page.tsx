@@ -1,5 +1,6 @@
+import { CompanionAlbum } from "@/components/glass/companion-album";
 import { PlaybackSwitch } from "@/components/glass/playback";
-import { FeatureHero } from "@/components/feature-hero";
+import { NailongCompanion } from "@/components/nailong-companion";
 import Link from "next/link";
 import {
   Award,
@@ -8,7 +9,6 @@ import {
   ChevronRight,
   Coins,
   Footprints,
-  Gift,
   Heart,
   ImageIcon,
   LogOut,
@@ -34,98 +34,28 @@ import { ImagePicker } from "@/components/image-picker";
 
 export const metadata = { title: "我的" };
 
-const groups: {
-  title: string;
-  items: { href: string; label: string; hint: string; icon: LucideIcon }[];
-}[] = [
+const groups = [
   {
-    title: "我的资产",
+    title: "我的小屋",
     items: [
-      { href: "/wallet", label: "奶龙币", hint: "查看余额与流水", icon: Coins },
-      {
-        href: "/orders",
-        label: "我的兑换",
-        hint: "查看奖励与惊喜",
-        icon: ReceiptText,
-      },
+      ["/wallet", "奶龙币钱包", Coins],
+      ["/orders", "我的兑换与惊喜", ReceiptText],
+      ["/achievements", "情侣成就", Award],
     ],
   },
   {
-    title: "我们的生活",
+    title: "一起生活",
     items: [
-      {
-        href: "/memories",
-        label: "我们的回忆",
-        hint: "吃饭和生活照片",
-        icon: ImageIcon,
-      },
-      {
-        href: "/story",
-        label: "我们的故事",
-        hint: "重要日子的时间线",
-        icon: Heart,
-      },
-      {
-        href: "/calendar",
-        label: "我们的日历",
-        hint: "统一时间入口",
-        icon: CalendarDays,
-      },
-      {
-        href: "/daily/today",
-        label: "奶龙日报",
-        hint: "今天的生活卡片",
-        icon: NotebookPen,
-      },
-      {
-        href: "/places",
-        label: "我们的足迹",
-        hint: "地点卡片与时间轴",
-        icon: Footprints,
-      },
+      ["/memories", "回忆相册", ImageIcon], ["/story", "我们的故事", Heart],
+      ["/calendar", "我们的日历", CalendarDays], ["/daily/today", "奶龙日报", NotebookPen],
+      ["/places", "我们的足迹", Footprints], ["/wishes", "愿望清单", Heart],
     ],
   },
   {
-    title: "我们的愿望",
-    items: [
-      {
-        href: "/wishes",
-        label: "愿望清单",
-        hint: "想吃、想去、想一起做",
-        icon: Heart,
-      },
-      {
-        href: "/orders",
-        label: "惊喜箱",
-        hint: "等待揭晓的小惊喜",
-        icon: Gift,
-      },
-    ],
+    title: "管理与更新",
+    items: [["/profile/recently-deleted", "最近删除", Trash2], ["/releases", "更新日志", ScrollText]],
   },
-  {
-    title: "关于小屋",
-    items: [
-      { href: "/releases", label: "更新日志", hint: "看看每个版本的新变化", icon: ScrollText },
-    ],
-  },
-  {
-    title: "我们的收藏",
-    items: [
-      {
-        href: "/achievements",
-        label: "情侣成就",
-        hint: "一起解锁的徽章",
-        icon: Award,
-      },
-      {
-        href: "/profile/recently-deleted",
-        label: "最近删除",
-        hint: "恢复或永久删除照片与足迹",
-        icon: Trash2,
-      },
-    ],
-  },
-];
+] as const;
 
 export default async function ProfilePage({
   searchParams,
@@ -139,25 +69,19 @@ export default async function ProfilePage({
   ]);
   const today = dateInShanghai();
   return (
-    <main className="page-shell max-w-5xl py-6 sm:py-10">
-      <FeatureHero feature="profile"><p className="eyebrow">MAKE YOURSELF AT HOME</p><h1>欢迎回到，你的小世界。</h1><p>关于你，关于我们，都好好收在这里。</p></FeatureHero>
+    <main className="page-shell profile-page">
       <Flash {...flash} />
-      <Card className="relative overflow-hidden bg-gradient-to-br from-amber-100 to-orange-50">
-        <div className="absolute -right-8 -top-12 size-44 rounded-full bg-nailong/20" />
-        <div className="relative flex items-center gap-4">
+      <Card className="profile-id">
+        <div className="flex min-w-0 items-center gap-4">
           <MediaImage
             src={data.avatarUrl}
             alt={data.profile.nickname}
             className="size-20 rounded-[1.75rem] border-4 border-white shadow-md"
           />
           <div className="min-w-0 flex-1">
-            <h2 className="truncate text-2xl font-black text-brown">
+            <h1 className="truncate text-2xl font-black text-brown">
               {data.profile.nickname}
-            </h2>
-            <p className="mt-1 flex items-center gap-1 text-xs font-bold text-muted">
-              <Heart className="size-3.5 text-rose-400" />
-              JJ的快乐小屋成员
-            </p>
+            </h1>
             <div className="mt-2 flex flex-wrap gap-2">
               <Coin
                 value={life.wallet?.available_balance ?? 0}
@@ -165,13 +89,13 @@ export default async function ProfilePage({
               />
               {life.relationshipDays && (
                 <span className="rounded-full bg-white/80 px-3 py-1 text-xs font-bold text-brown">
-                  我们第 {life.relationshipDays} 天
+                  在一起 {life.relationshipDays} 天
                 </span>
               )}
             </div>
           </div>
         </div>
-        <div className="mt-4"><PlaybackSwitch settings /></div>
+        <NailongCompanion pose="pillow" className="profile-companion" />
       </Card>
 
       {data.profile.role === "admin" && (
@@ -192,29 +116,26 @@ export default async function ProfilePage({
         </Link>
       )}
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[1.2fr_.8fr]">
-        <div className="space-y-6">
+      <div className="profile-columns">
+        <div className="profile-stack">
           {groups.map((group) => (
             <section key={group.title}>
-              <h2 className="mb-3 px-1 text-sm font-black text-brown">
+              <h2 className="mb-2 px-2 text-sm font-semibold text-muted">
                 {group.title}
               </h2>
               <Card className="profile-menu divide-y divide-line p-2">
-                {group.items.map(({ href, label, hint, icon: Icon }) => (
+                {group.items.map(([href, label, Icon]) => (
                   <Link
                     href={href === "/daily/today" ? `/daily/${today}` : href}
                     key={label}
-                    className="flex min-h-16 items-center gap-3 rounded-2xl px-3 py-2 transition hover:bg-amber-50"
+                    className="profile-row"
                   >
-                    <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-amber-100 text-nailong-deep">
+                    <span className="text-muted">
                       <Icon className="size-5" />
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block font-bold text-brown">
                         {label}
-                      </span>
-                      <span className="block truncate text-xs text-muted">
-                        {hint}
                       </span>
                     </span>
                     <ChevronRight className="size-4 text-muted" />
@@ -224,13 +145,13 @@ export default async function ProfilePage({
             </section>
           ))}
         </div>
-        <div className="space-y-6">
+        <div className="profile-stack">
           <Card>
             <div className="flex items-center gap-2">
               <Sparkles className="size-5 text-nailong-deep" />
               <h2 className="font-black text-brown">生活小档案</h2>
             </div>
-            <div className="mt-4 grid grid-cols-2 gap-3">
+            <div className="profile-stats">
               {[
                 [Camera, "累计签到", data.totalCheckins],
                 [Award, "连续签到", `${data.streak} 天`],
@@ -252,6 +173,10 @@ export default async function ProfilePage({
                 );
               })}
             </div>
+          </Card>
+          <Card>
+            <PlaybackSwitch settings />
+            <CompanionAlbum />
           </Card>
           <Card>
             <div className="flex items-center gap-2">

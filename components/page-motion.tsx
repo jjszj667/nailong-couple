@@ -34,7 +34,7 @@ export function PageMotion({ children }: { children: ReactNode }) {
     const mutations = new MutationObserver(discover);
     mutations.observe(node, { childList: true, subtree: true });
     const reset = () => {
-      if (tilted) { tilted.style.removeProperty("--tilt-x"); tilted.style.removeProperty("--tilt-y"); tilted = null; }
+      if (tilted) { tilted.style.removeProperty("--tilt-x"); tilted.style.removeProperty("--tilt-y"); tilted.style.removeProperty("--light-x"); tilted.style.removeProperty("--light-y"); tilted = null; }
     };
     const pointer = (event: PointerEvent) => {
       if (reduced.matches || !fine.matches || frame) return;
@@ -44,6 +44,8 @@ export function PageMotion({ children }: { children: ReactNode }) {
       tilted = el;
       frame = requestAnimationFrame(() => {
         const box = el.getBoundingClientRect();
+        el.style.setProperty("--light-x", `${event.clientX - box.left}px`);
+        el.style.setProperty("--light-y", `${event.clientY - box.top}px`);
         el.style.setProperty("--tilt-x", `${((event.clientY - box.top) / box.height - .5) * -3}deg`);
         el.style.setProperty("--tilt-y", `${((event.clientX - box.left) / box.width - .5) * 3}deg`);
         frame = 0;

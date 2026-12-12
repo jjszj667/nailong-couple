@@ -1,23 +1,31 @@
 "use client";
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
+import { useStarrySky } from "@/components/glass/sky";
 import { sceneForPath } from "@/lib/motion";
 
 export function MotionEnvironment() {
   const node = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
+  const night = useStarrySky();
   useEffect(() => {
     const el = node.current;
     if (!el) return;
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     const fine = matchMedia("(pointer: fine)");
     let frame = 0;
+    const sheet = document.querySelector<HTMLElement>(".entry-glass");
     const visibility = () => { el.dataset.paused = String(document.hidden || reduced.matches); };
     const pointer = (event: PointerEvent) => {
       if (reduced.matches || !fine.matches || document.hidden || frame) return;
       frame = requestAnimationFrame(() => {
         el.style.setProperty("--pointer-x", `${(event.clientX / innerWidth - .5) * 24}px`);
         el.style.setProperty("--pointer-y", `${(event.clientY / innerHeight - .5) * 20}px`);
+        if (sheet) {
+          const box = sheet.getBoundingClientRect();
+          sheet.style.setProperty("--light-x", `${event.clientX - box.left}px`);
+          sheet.style.setProperty("--light-y", `${event.clientY - box.top}px`);
+        }
         frame = 0;
       });
     };
@@ -37,7 +45,21 @@ export function MotionEnvironment() {
       window.removeEventListener("pointermove", pointer);
       window.removeEventListener("niwa:mood", mood);
     };
-  }, []);
+  }, [pathname]);
   useEffect(() => { node.current?.style.removeProperty("--environment-mood"); node.current?.style.removeProperty("--environment-a"); }, [pathname]);
-  return <div ref={node} className="motion-environment" data-scene={sceneForPath(pathname)} aria-hidden="true"><span className="ambient-orb orb-one" /><span className="ambient-orb orb-two" /><span className="ambient-grid" /><span className="ambient-spark spark-one" /><span className="ambient-spark spark-two" /></div>;
+  return (
+    <div ref={node} className="motion-environment" data-scene={sceneForPath(pathname)} data-night={night} aria-hidden="true">
+      <span className="night-sky" />
+      <span className="ambient-orb orb-one" /><span className="ambient-orb orb-two" />
+      <span className="sky-bubble" /><span className="sky-bubble" /><span className="sky-bubble" />
+      <svg width="0" height="0" focusable="false">
+        <defs>
+          <filter id="water-lens" colorInterpolationFilters="sRGB">
+            <feTurbulence type="fractalNoise" baseFrequency=".014 .023" numOctaves="2" seed="7" result="waves" />
+            <feDisplacementMap in="SourceGraphic" in2="waves" scale="21" xChannelSelector="R" yChannelSelector="G" />
+          </filter>
+        </defs>
+      </svg>
+    </div>
+  );
 }
