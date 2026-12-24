@@ -1,4 +1,5 @@
 import { NailongCompanion } from "@/components/nailong-companion";
+import { BorderTrail } from "@/components/fx/border-trail";
 import Link from "next/link";
 import { ArrowLeft, Clock3, PackageCheck, Sparkles } from "lucide-react";
 import { notFound, redirect } from "next/navigation";
@@ -90,13 +91,14 @@ export default async function ProductPage({
               <Coin value={balance} />
             </div>
             {canRedeem ? (
-              <form action={redeemAction}>
+              <form action={redeemAction} className="relative overflow-hidden rounded-full">
                 <input type="hidden" name="product_id" value={product.id} />
                 <input
                   type="hidden"
                   name="request_id"
                   value={crypto.randomUUID()}
                 />
+                <BorderTrail size={72} duration={3.2} />
                 <ConfirmSubmitButton slide className="w-full" message={`申请兑换「${product.name}」将保留 ${product.price} 枚奶龙币，等待管理员确认。确定继续吗？`}>
                   <Sparkles className="size-4" />
                   申请兑换

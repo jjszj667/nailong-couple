@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CalendarDays, Check, ChevronRight, Heart, MapPinned, MoonStar, Soup, Sun } from "lucide-react";
 import { BirthdaySurprise } from "@/components/birthday-surprise";
+import { TextEffect } from "@/components/fx/text-effect";
 import { NailongCompanion } from "@/components/nailong-companion";
 import { GlassLink } from "@/components/glass/link";
 import { AnimatedNumber } from "@/components/motion/animated-number";
@@ -62,7 +63,10 @@ export function HomeOverview({
           <Link href={calendar(today)} data-entry="home-today" data-journey={`calendar-${today}`} className="home-date">
             <CalendarDays size={17} /><time dateTime={today} data-journey-mark>{dayLabel}</time>
           </Link>
-          <h1>{special ? event.title : `嗨，${nickname}`}<Heart aria-hidden="true" /></h1>
+          <h1>
+            <TextEffect preset="bounce">{special ? event.title : `嗨，${nickname}`}</TextEffect>
+            <Heart aria-hidden="true" />
+          </h1>
           {days ? (
             <p className="together">{relationship || "在一起"}的第 <strong><AnimatedNumber value={days} /></strong> 天</p>
           ) : admin ? (
@@ -82,7 +86,7 @@ export function HomeOverview({
     </BirthdaySurprise>
 
     <section className="home-summary" aria-label="今日概览">
-      <Card className="meal-glass">
+      <Card interactive className="meal-glass">
         <div className="summary-title">
           <h2>{admin ? `${partner || "她"}的签到` : "今日签到"}</h2>
           {admin ? <span>{count} / 2 餐</span> :
@@ -110,7 +114,7 @@ export function HomeOverview({
           })}
         </Link>
       </Card>
-      <Card className="days-glass">
+      <Card interactive className="days-glass">
         <div className="summary-title">
           <h2>{special ? "今天的纪念日" : event && event.daysAway < 0 ? "最近的纪念日" : "下个纪念日"}</h2>
           <Link href="/calendar" data-entry="home-calendar" data-journey="calendar">
@@ -131,7 +135,7 @@ export function HomeOverview({
 
     {partnerReport && (
       <Link href="/report" className="mt-4 block" data-entry="home-partner-report">
-        <Card className="flex items-center gap-3.5 py-3.5 transition-transform hover:-translate-y-0.5">
+        <Card interactive className="flex items-center gap-3.5 py-3.5 transition-transform hover:-translate-y-0.5">
           <MediaImage
             src={partnerReport.signed_url}
             alt={`${partnerReport.author_name} 的最新报备`}

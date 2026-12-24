@@ -1,5 +1,6 @@
 import { Database, MapPinned } from "lucide-react";
 import { FeatureHero } from "@/components/feature-hero";
+import { TextEffect } from "@/components/fx/text-effect";
 import { AnimatedNumber } from "@/components/motion/animated-number";
 import { ReportComposer } from "@/components/report/report-composer";
 import { ReportTimeline } from "@/components/report/report-timeline";
@@ -20,21 +21,21 @@ export default async function ReportPage({
   return (
     <main data-feature="report" className="page-shell feature-page py-7 sm:py-10">
       <FeatureHero feature="report">
-        <h1>报备</h1>
+        <h1><TextEffect preset="bounce">报备</TextEffect></h1>
         <p>随时拍张照片带上位置，让 TA 知道你在哪。</p>
       </FeatureHero>
 
       <Flash {...flash} />
 
       <section className="mb-5 grid grid-cols-2 gap-3 sm:gap-4" aria-label="今日报备进度">
-        <Card className="py-4">
+        <Card interactive className="py-4">
           <p className="text-xs font-semibold text-muted">今日报备奖励</p>
           <p className="mt-1.5 flex items-baseline gap-1 text-2xl font-black text-brown">
             <AnimatedNumber value={data.todayReward} />
             <span className="text-sm font-bold text-muted">/ 10 币</span>
           </p>
         </Card>
-        <Card className="py-4">
+        <Card interactive className="py-4">
           <p className="text-xs font-semibold text-muted">近 14 天报备</p>
           <p className="mt-1.5 flex items-baseline gap-1 text-2xl font-black text-brown">
             <AnimatedNumber value={data.totalCount} />

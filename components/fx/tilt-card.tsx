@@ -60,23 +60,22 @@ export function TiltCard({
   }
 
   return (
-    <div style={{ perspective: 900 }} className="contents">
-      <motion.div
-        ref={ref}
-        onPointerMove={handlePointerMove}
-        onPointerLeave={handlePointerLeave}
-        whileTap={{ scale: 0.985, rotateX: 1.5 }}
-        style={{
-          rotateX,
-          rotateY,
-          transformStyle: "preserve-3d",
-        }}
-        className={cn("group/tilt relative will-change-transform", className)}
-        {...(rest as Record<string, unknown>)}
-      >
-        {spotlight && <Spotlight mouseX={mouseX} mouseY={mouseY} />}
-        {children}
-      </motion.div>
-    </div>
+    <motion.div
+      ref={ref}
+      onPointerMove={handlePointerMove}
+      onPointerLeave={handlePointerLeave}
+      whileTap={{ scale: 0.985, rotateX: 1.5 }}
+      style={{
+        transformPerspective: 900,
+        rotateX,
+        rotateY,
+        transformStyle: "preserve-3d",
+      }}
+      className={cn("group/tilt relative will-change-transform", className)}
+      {...(rest as Record<string, unknown>)}
+    >
+      {spotlight && <Spotlight mouseX={mouseX} mouseY={mouseY} />}
+      {children}
+    </motion.div>
   );
 }

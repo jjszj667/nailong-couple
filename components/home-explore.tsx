@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
+import { TiltCard } from "@/components/fx/tilt-card";
 import { NailongCompanion } from "@/components/nailong-companion";
 import { Card } from "@/components/ui/card";
 
@@ -15,11 +16,13 @@ export function HomeExplore() {
       <h2>两个人的收藏</h2>
       <nav aria-label="两个人的收藏">
         {invitations.map(({ feature, tone, pose, label }) => (
-          <Link key={feature} href={`/${feature}`} data-entry={`tile-${feature}`} data-journey={feature}
-            transitionTypes={["home-journey"]} className={`explore-tile tone-${tone}`}>
-            <NailongCompanion pose={pose} className="explore-character" />
-            <span>{label}</span><ChevronRight size={17} />
-          </Link>
+          <TiltCard key={feature} maxTilt={5.5} className="rounded-[24px]">
+            <Link href={`/${feature}`} data-entry={`tile-${feature}`} data-journey={feature}
+              transitionTypes={["home-journey"]} className={`explore-tile tone-${tone}`}>
+              <NailongCompanion pose={pose} className="explore-character" />
+              <span>{label}</span><ChevronRight size={17} />
+            </Link>
+          </TiltCard>
         ))}
       </nav>
     </Card>

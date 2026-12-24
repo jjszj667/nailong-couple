@@ -1,5 +1,9 @@
 import { NailongCompanion } from "@/components/nailong-companion";
 import { FeatureHero } from "@/components/feature-hero";
+import { BorderTrail } from "@/components/fx/border-trail";
+import { InViewItem, InViewStagger } from "@/components/fx/in-view-stagger";
+import { TextEffect } from "@/components/fx/text-effect";
+import { AnimatedNumber } from "@/components/motion/animated-number";
 import { Camera, Check, Gift, Info, LockKeyhole, Moon, Plus, Sun } from "lucide-react";
 import { submitCheckinAction } from "@/app/actions";
 import { getAdminPartnerCheckinData, getCheckinPageData } from "@/lib/data";
@@ -45,7 +49,7 @@ export default async function CheckinPage({ searchParams }: { searchParams: Prom
     return (
       <main data-feature="checkin" className="page-shell feature-page py-7 sm:py-10">
         <FeatureHero feature="checkin">
-          <h1>{data.partner ? `${data.partner.nickname}的签到` : "她的签到"}</h1>
+          <h1><TextEffect preset="blur">{data.partner ? `${data.partner.nickname}的签到` : "她的签到"}</TextEffect></h1>
           <p>管理员仅可查看签到和照片。</p>
         </FeatureHero>
         <Flash {...flash} />
@@ -55,17 +59,17 @@ export default async function CheckinPage({ searchParams }: { searchParams: Prom
         ) : (
           <>
             <section className="checkin-stats">
-              <Card className="py-4">
+              <Card interactive className="py-4">
                 <p className="text-xs text-muted">今日进度</p>
-                <p className="mt-2 text-xl font-black text-brown">{completed} / 2 餐</p>
+                <p className="mt-2 text-xl font-black text-brown"><AnimatedNumber value={completed} /> / 2 餐</p>
               </Card>
-              <Card className="py-4">
+              <Card interactive className="py-4">
                 <p className="text-xs text-muted">连续缺卡</p>
-                <p className="mt-2 text-xl font-black text-brown">{data.missedStreak} 天</p>
+                <p className="mt-2 text-xl font-black text-brown"><AnimatedNumber value={data.missedStreak} /> 天</p>
               </Card>
-              <Card className="py-4">
+              <Card interactive className="py-4">
                 <p className="text-xs text-muted">本月完整签到</p>
-                <p className="mt-2 text-xl font-black text-brown">{data.monthCompleteDays} 天</p>
+                <p className="mt-2 text-xl font-black text-brown"><AnimatedNumber value={data.monthCompleteDays} /> 天</p>
               </Card>
             </section>
 
@@ -118,28 +122,30 @@ export default async function CheckinPage({ searchParams }: { searchParams: Prom
                 <h2 className="mt-1 text-xl font-black text-brown">最近的签到照片</h2>
               </div>
               {earlierCheckins.length ? (
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <InViewStagger className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   {earlierCheckins.slice(0, 12).map((item) => (
-                    <Card key={item.id} className="p-3">
-                      <a href={item.signed_url || "#"} target="_blank" rel="noreferrer">
-                        <MediaImage
-                          src={item.signed_url}
-                          alt={`${data.partner.nickname}签到照片`}
-                          className="aspect-[4/3] w-full rounded-2xl"
-                        />
-                      </a>
-                      <div className="flex items-center justify-between gap-3 px-2 pb-1 pt-3">
-                        <div>
-                          <p className="font-bold text-brown">{formatDate(item.checkin_date)}</p>
-                          <p className="mt-1 text-xs text-muted">
-                            {item.type === "lunch" ? "午间" : "晚间"} · {item.checkin_kind === "makeup" ? "补签" : "正常签到"}
-                          </p>
+                    <InViewItem key={item.id}>
+                      <Card interactive className="p-3">
+                        <a href={item.signed_url || "#"} target="_blank" rel="noreferrer">
+                          <MediaImage
+                            src={item.signed_url}
+                            alt={`${data.partner.nickname}签到照片`}
+                            className="aspect-[4/3] w-full rounded-2xl"
+                          />
+                        </a>
+                        <div className="flex items-center justify-between gap-3 px-2 pb-1 pt-3">
+                          <div>
+                            <p className="font-bold text-brown">{formatDate(item.checkin_date)}</p>
+                            <p className="mt-1 text-xs text-muted">
+                              {item.type === "lunch" ? "午间" : "晚间"} · {item.checkin_kind === "makeup" ? "补签" : "正常签到"}
+                            </p>
+                          </div>
+                          <Check className="size-4 text-green-700" />
                         </div>
-                        <Check className="size-4 text-green-700" />
-                      </div>
-                    </Card>
+                      </Card>
+                    </InViewItem>
                   ))}
-                </div>
+                </InViewStagger>
               ) : (
                 <EmptyState icon={Camera} title="还没有更早的签到照片" description="每一餐留下的记录，都会慢慢出现在这里。" />
               )}
@@ -165,15 +171,15 @@ export default async function CheckinPage({ searchParams }: { searchParams: Prom
   return (
     <main data-feature="checkin" className="page-shell feature-page py-7 sm:py-10">
       <FeatureHero feature="checkin">
-        <h1>每日签到</h1>
+        <h1><TextEffect preset="blur">每日签到</TextEffect></h1>
         <div className="shop-balance" data-wallet-target>可用 <Coin value={data.wallet?.available_balance ?? 0} /></div>
       </FeatureHero>
       <Flash {...flash} />
 
       <section className="checkin-stats">
-        <Card className="py-4"><p className="text-xs text-muted">今日获得</p><Coin value={data.todayIncome} className="mt-2 text-xl" /></Card>
-        <Card className="py-4"><p className="text-xs text-muted">今日状态</p><p className="mt-2 text-xl font-black text-brown">{todayValid ? "已完成" : data.dailyResults.some((item) => item.checkin_date === data.today) ? "缺卡" : "待结算"}</p></Card>
-        <Card className="py-4"><p className="text-xs text-muted">当前连续缺卡</p><p className="mt-2 text-xl font-black text-brown">{missedStreak} 天</p></Card>
+        <Card interactive className="py-4"><p className="text-xs text-muted">今日获得</p><Coin value={data.todayIncome} className="mt-2 text-xl" /></Card>
+        <Card interactive className="py-4"><p className="text-xs text-muted">今日状态</p><p className="mt-2 text-xl font-black text-brown">{todayValid ? "已完成" : data.dailyResults.some((item) => item.checkin_date === data.today) ? "缺卡" : "待结算"}</p></Card>
+        <Card interactive className="py-4"><p className="text-xs text-muted">当前连续缺卡</p><p className="mt-2 text-xl font-black text-brown"><AnimatedNumber value={missedStreak} /> 天</p></Card>
       </section>
 
       <p className="checkin-rule">一餐准时签到即算完成，补签不计入有效签到。</p>
@@ -203,7 +209,10 @@ export default async function CheckinPage({ searchParams }: { searchParams: Prom
                   </div>
                 )}
                 <ImagePicker required purpose="checkin" label={`上传${window.shortLabel.slice(0, 2)}照片`} />
-                <SubmitButton className="mt-4 w-full" pendingText="正在保存照片和奖励…">{window.isMakeup ? `补签${window.shortLabel}` : `完成${window.shortLabel}`}</SubmitButton>
+                <div className="relative mt-4 overflow-hidden rounded-full">
+                  <BorderTrail size={68} duration={3.4} />
+                  <SubmitButton className="w-full" pendingText="正在保存照片和奖励…">{window.isMakeup ? `补签${window.shortLabel}` : `完成${window.shortLabel}`}</SubmitButton>
+                </div>
               </form>
             )}
           </Card>

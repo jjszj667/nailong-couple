@@ -1,4 +1,6 @@
 import { FeatureHero } from "@/components/feature-hero";
+import { InViewItem, InViewStagger } from "@/components/fx/in-view-stagger";
+import { TextEffect } from "@/components/fx/text-effect";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowRight, Gift, ShoppingBag } from "lucide-react";
@@ -26,20 +28,20 @@ export default async function ShopPage({
   const balance = data.wallet?.available_balance ?? 0;
   return (
     <main data-feature="shop" className="page-shell feature-page py-7 sm:py-10">
-      <FeatureHero feature="shop"><h1>快乐商店</h1><div className="shop-balance">可用 <Coin value={balance} /></div></FeatureHero>
+      <FeatureHero feature="shop"><h1><TextEffect preset="blur">快乐商店</TextEffect></h1><div className="shop-balance">可用 <Coin value={balance} /></div></FeatureHero>
       <Flash error={flash.error} />
       {data.products.length ? (
-        <section className="shop-grid grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <InViewStagger className="shop-grid grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {data.products.map((product) => {
             const short = Math.max(0, product.price - balance);
             return (
-              <Link
-                href={`/shop/${product.id}`}
-                transitionTypes={["nav-forward"]}
-                key={product.id}
-                className="group"
-              >
-                <Card className="shop-product h-full overflow-hidden p-3">
+              <InViewItem key={product.id}>
+                <Link
+                  href={`/shop/${product.id}`}
+                  transitionTypes={["nav-forward"]}
+                  className="group block h-full"
+                >
+                  <Card interactive className="shop-product h-full overflow-hidden p-3">
                   <div className="relative">
                     <SharedVisual name={`product-${product.id}`}><MediaImage
                       src={getPublicImageUrl(
@@ -87,11 +89,12 @@ export default async function ShopPage({
                       </span>
                     </div>
                   </div>
-                </Card>
-              </Link>
+                  </Card>
+                </Link>
+              </InViewItem>
             );
           })}
-        </section>
+        </InViewStagger>
       ) : (
         <EmptyState icon={ShoppingBag} title="奖励小铺还没有上新" description="等管理员准备好新的快乐奖励，就会出现在这里。" size="lg" />
       )}

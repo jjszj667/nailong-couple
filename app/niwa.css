@@ -84,7 +84,7 @@ button:active:not(:disabled),summary:active { scale: .97; }
   .explore-tile:hover { transform: perspective(1000px) rotateX(var(--tilt-x,0deg)) rotateY(var(--tilt-y,0deg)) translateY(-7px); box-shadow: var(--shadow-hover); }
   .feature-hero:hover .feature-character { translate: 0 -5px; }.feature-character { transition: translate var(--motion-slow) var(--motion-spring); }
 }
-a:active .soft-card,.explore-tile:active { scale: .98; }.animated-number { font-variant-numeric: tabular-nums; display: inline-grid; vertical-align: baseline; }.animated-number > span { grid-area: 1 / 1; }.number-measure { visibility: hidden; }
+a:active .soft-card,.explore-tile:active { scale: .98; }.animated-number { font-variant-numeric: tabular-nums; display: inline-flex; align-items: baseline; vertical-align: baseline; }.number-measure { visibility: hidden; }
 .page-motion { animation: none; }.is-revealed { animation: niwa-card var(--motion-slow) var(--motion-enter) var(--reveal-delay,0ms) both; }
 .is-revealed[data-motion-variant="hero"] { animation-name: niwa-hero; animation-duration: var(--motion-cinematic); }
 .is-revealed[data-motion-variant="explore"] { animation-name: niwa-explore; }

@@ -20,7 +20,7 @@ function SlidingDigit({ digit, index }: { digit: number; index: number }) {
   return (
     <span
       aria-hidden="true"
-      className="relative inline-flex h-[1.15em] w-[0.64em] overflow-hidden align-baseline leading-[1.15em]"
+      className="relative inline-block h-[1.15em] w-[0.66em] overflow-hidden align-baseline leading-[1.15em]"
     >
       <motion.span
         initial={false}
@@ -32,12 +32,12 @@ function SlidingDigit({ digit, index }: { digit: number; index: number }) {
           mass: 0.8,
           delay: Math.min(index * 0.03, 0.18),
         }}
-        className="flex flex-col items-center"
+        className="absolute inset-x-0 top-0 flex flex-col items-center"
       >
         {DIGITS.map((d) => (
           <span
             key={d}
-            className="flex h-[1.15em] items-center justify-center tabular-nums"
+            className="flex h-[1.15em] shrink-0 items-center justify-center leading-[1.15em] tabular-nums"
           >
             {d}
           </span>
