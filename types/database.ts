@@ -35,6 +35,14 @@ export type MemoryPhotoCategory =
   | "scenery"
   | "special"
   | "other";
+export type ReportTag =
+  | "eating"
+  | "home"
+  | "work"
+  | "outside"
+  | "commute"
+  | "sleep"
+  | "other";
 
 export type Profile = {
   id: string;
@@ -322,5 +330,22 @@ export type Place = {
   created_by: string;
   created_at: string;
   updated_at: string;
+  deleted_at: string | null;
+};
+
+export type CoupleReport = {
+  id: string;
+  user_id: string;
+  image_url: string;
+  latitude: number;
+  longitude: number;
+  accuracy_m: number | null;
+  address: string | null;
+  note: string | null;
+  tag: ReportTag | null;
+  request_id: string;
+  reward: number;
+  report_date: string;
+  created_at: string;
   deleted_at: string | null;
 };

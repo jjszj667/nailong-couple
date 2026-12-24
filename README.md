@@ -93,6 +93,8 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=你的-anon-key
 7. 再运行 [`supabase/migrations/202608100005_image_storage_and_trash.sql`](supabase/migrations/202608100005_image_storage_and_trash.sql)；它只增量加入回收站字段、索引、管理策略与存储提醒设置，不会清空或改写已有照片。
 8. 继续按文件名顺序运行 `202608160001_lunch_checkin_window_14.sql` 和 `202608160002_checkin_makeup.sql`。
 9. 运行 `202608230001_admin_observer_mode.sql`，从数据库入口禁止管理员签到和发起兑换。已经执行过的 migration 不要重复运行或修改。
+10. 运行 `202609190001_daily_checkin_settlement.sql` 与 `202609190002_release_announcements.sql`（若尚未执行）。
+11. 运行 [`supabase/migrations/202612240001_couple_reports.sql`](supabase/migrations/202612240001_couple_reports.sql)，加入情侣报备表、私有照片存储桶 `report-images`、每日 10 金币上限奖励 RPC 与 Realtime 推送。
 
 也可以使用 Supabase CLI：
 
