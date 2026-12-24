@@ -25,7 +25,7 @@ export function BorderTrail({
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute inset-0 rounded-[inherit] border-2 border-transparent [mask-clip:padding-box,border-box] [mask-composite:intersect] [mask-image:linear-gradient(transparent,transparent),linear-gradient(#000,#000)]"
+      className="pointer-events-none absolute inset-0 rounded-[inherit] border-2 border-transparent [mask-clip:padding-box,border-box] [mask-composite:exclude] [mask-image:linear-gradient(#000,#000),linear-gradient(#000,#000)]"
     >
       <motion.div
         className={cn(
@@ -34,7 +34,7 @@ export function BorderTrail({
         )}
         style={{
           width: size,
-          offsetPath: `rect(0 auto auto 0 round ${size}px)`,
+          offsetPath: `rect(0 100% 100% 0 round ${size}px)`,
         }}
         animate={{ offsetDistance: ["0%", "100%"] }}
         transition={{

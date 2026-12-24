@@ -1,16 +1,18 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
+import { useMotionLevel } from "@/components/fx/motion-preference";
 import { usePathname } from "next/navigation";
 import { motion, sceneForPath } from "@/lib/motion";
 
 export function PageMotion({ children }: { children: ReactNode }) {
   const root = useRef<HTMLDivElement>(null);
+  const { level } = useMotionLevel();
   const pathname = usePathname();
   useEffect(() => {
     const node = root.current;
     if (!node || !window.IntersectionObserver) return;
-    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    const reduced = level === "lite";
     const fine = matchMedia("(pointer: fine)");
     let frame = 0;
     let tilted: HTMLElement | null = null;
@@ -18,7 +20,7 @@ export function PageMotion({ children }: { children: ReactNode }) {
     const observer = new IntersectionObserver((entries) => {
       for (const entry of entries) {
         entry.target.classList.toggle("motion-in-view", entry.isIntersecting);
-        if (entry.isIntersecting && !reduced.matches) entry.target.classList.add("is-revealed");
+        if (entry.isIntersecting && !reduced) entry.target.classList.add("is-revealed");
       }
     }, { threshold: 0.08 });
     function discover() {
@@ -37,7 +39,7 @@ export function PageMotion({ children }: { children: ReactNode }) {
       if (tilted) { tilted.style.removeProperty("--tilt-x"); tilted.style.removeProperty("--tilt-y"); tilted.style.removeProperty("--light-x"); tilted.style.removeProperty("--light-y"); tilted = null; }
     };
     const pointer = (event: PointerEvent) => {
-      if (reduced.matches || !fine.matches || frame) return;
+      if (reduced || !fine.matches || frame) return;
       const el = (event.target as Element).closest<HTMLElement>(".home-hero,.explore-tile,.feature-hero");
       if (!el) { reset(); return; }
       if (tilted !== el) reset();
@@ -54,6 +56,6 @@ export function PageMotion({ children }: { children: ReactNode }) {
     node.addEventListener("pointermove", pointer, { passive: true });
     node.addEventListener("pointerleave", reset);
     return () => { observer.disconnect(); mutations.disconnect(); cancelAnimationFrame(frame); reset(); node.removeEventListener("pointermove", pointer); node.removeEventListener("pointerleave", reset); };
-  }, [pathname]);
+  }, [pathname, level]);
   return <div ref={root} className="page-motion" data-scene={sceneForPath(pathname)}>{children}</div>;
 }

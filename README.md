@@ -96,6 +96,8 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=你的-anon-key
 10. 运行 `202609190001_daily_checkin_settlement.sql` 与 `202609190002_release_announcements.sql`（若尚未执行）。
 11. 运行 [`supabase/migrations/202612240001_couple_reports.sql`](supabase/migrations/202612240001_couple_reports.sql)，加入情侣报备表、私有照片存储桶 `report-images`、每日 10 金币上限奖励 RPC 与 Realtime 推送。
 
+随后执行 supabase/migrations/202612240002_report_guards.sql，并用 supabase/tests/20261224_report_rules.sql 核验权限。请在情侣设置中绑定双方账号。永久删除仅保留防止重复奖励的凭据，不保留照片、坐标或备注。
+
 也可以使用 Supabase CLI：
 
 ```bash

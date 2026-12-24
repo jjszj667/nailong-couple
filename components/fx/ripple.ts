@@ -16,7 +16,7 @@ export function installGlobalRipple(): () => void {
     if (!(target instanceof Element)) return;
 
     const host = target.closest<HTMLElement>(RIPPLE_SELECTOR);
-    if (!host) return;
+    if (!host || host.closest("[data-glass-skip]")) return;
     if (host.hasAttribute("disabled") || host.getAttribute("aria-disabled") === "true") return;
     if (host.dataset.noRipple === "true") return;
 
@@ -24,6 +24,7 @@ export function installGlobalRipple(): () => void {
     if (rect.width <= 0 || rect.height <= 0) return;
 
     const style = window.getComputedStyle(host);
+    if (style.position === "static") host.dataset.fxRipplePosition = "true";
     if (style.position === "static") {
       host.style.position = "relative";
     }
@@ -38,16 +39,24 @@ export function installGlobalRipple(): () => void {
     const wave = document.createElement("span");
     wave.className = "fx-ripple-wave";
     wave.setAttribute("aria-hidden", "true");
+    wave.setAttribute("data-glass-skip", "");
     wave.style.width = `${size}px`;
     wave.style.height = `${size}px`;
     wave.style.left = `${x}px`;
     wave.style.top = `${y}px`;
 
     const cleanup = () => {
+      window.clearTimeout(timer);
       wave.remove();
+      if (host.querySelector(":scope > .fx-ripple-wave")) return;
+      delete host.dataset.fxRippleHost;
+      if (host.dataset.fxRipplePosition) {
+        host.style.removeProperty("position");
+        delete host.dataset.fxRipplePosition;
+      }
     };
     wave.addEventListener("animationend", cleanup, { once: true });
-    window.setTimeout(cleanup, 650);
+    const timer = window.setTimeout(cleanup, 650);
 
     host.appendChild(wave);
   };

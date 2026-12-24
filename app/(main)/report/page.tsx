@@ -45,6 +45,7 @@ export default async function ReportPage({
       </section>
 
       <ReportComposer
+        key={data.today}
         initialTodayReward={data.todayReward}
         schemaMissing={data.schemaMissing}
       />
@@ -53,7 +54,7 @@ export default async function ReportPage({
         <EmptyState
           icon={Database}
           title="数据库尚未升级"
-          description="请先在 Supabase SQL Editor 运行 supabase/migrations/202612240001_couple_reports.sql，升级后即可保存和查看双方报备。"
+          description="请先在 Supabase SQL Editor 运行 两份报备迁移（202612240001 和 202612240002），升级后即可保存和查看双方报备。"
         />
       ) : data.totalCount === 0 ? (
         <EmptyState

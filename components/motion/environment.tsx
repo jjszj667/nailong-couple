@@ -2,22 +2,24 @@
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { useStarrySky } from "@/components/glass/sky";
+import { useMotionLevel } from "@/components/fx/motion-preference";
 import { sceneForPath } from "@/lib/motion";
 
 export function MotionEnvironment() {
   const node = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
+  const { level } = useMotionLevel();
   const night = useStarrySky();
   useEffect(() => {
     const el = node.current;
     if (!el) return;
-    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    const reduced = level === "lite";
     const fine = matchMedia("(pointer: fine)");
     let frame = 0;
     const sheet = document.querySelector<HTMLElement>(".entry-glass");
-    const visibility = () => { el.dataset.paused = String(document.hidden || reduced.matches); };
+    const visibility = () => { el.dataset.paused = String(document.hidden || reduced); };
     const pointer = (event: PointerEvent) => {
-      if (reduced.matches || !fine.matches || document.hidden || frame) return;
+      if (reduced || !fine.matches || document.hidden || frame) return;
       frame = requestAnimationFrame(() => {
         el.style.setProperty("--pointer-x", `${(event.clientX / innerWidth - .5) * 24}px`);
         el.style.setProperty("--pointer-y", `${(event.clientY / innerHeight - .5) * 20}px`);
@@ -35,17 +37,15 @@ export function MotionEnvironment() {
     };
     visibility();
     document.addEventListener("visibilitychange", visibility);
-    reduced.addEventListener("change", visibility);
     window.addEventListener("pointermove", pointer, { passive: true });
     window.addEventListener("niwa:mood", mood);
     return () => {
       cancelAnimationFrame(frame);
       document.removeEventListener("visibilitychange", visibility);
-      reduced.removeEventListener("change", visibility);
       window.removeEventListener("pointermove", pointer);
       window.removeEventListener("niwa:mood", mood);
     };
-  }, [pathname]);
+  }, [pathname, level]);
   useEffect(() => { node.current?.style.removeProperty("--environment-mood"); node.current?.style.removeProperty("--environment-a"); }, [pathname]);
   return (
     <div ref={node} className="motion-environment" data-scene={sceneForPath(pathname)} data-night={night} aria-hidden="true">

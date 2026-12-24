@@ -37,12 +37,25 @@ async function listFolder(bucket: string, prefix = "", depth = 0): Promise<Stora
   return result;
 }
 
+// PostgREST truncates large result sets. Check the actual bucket paths in bounded batches.
+async function referencedReportPaths(files: StorageObjectInfo[]) {
+  const supabase = await createClient();
+  const paths = files.filter((item) => item.bucket === "report-images").map((item) => item.path);
+  const found = new Set<string>();
+  for (let i = 0; i < paths.length; i += 40) {
+    const { data, error } = await supabase.from("couple_reports").select("image_url")
+      .in("image_url", paths.slice(i, i + 40));
+    if (error) throw error;
+    for (const row of data ?? []) found.add(row.image_url);
+  }
+  return found;
+}
+
 async function getReferencedPaths() {
   const supabase = await createClient();
-  const [checkins, memories, reports, profiles, products, wishes, places, productMysteries, orderMysteries] = await Promise.all([
+  const [checkins, memories, profiles, products, wishes, places, productMysteries, orderMysteries] = await Promise.all([
     supabase.from("checkins").select("image_url"),
     supabase.from("memory_photos").select("image_url"),
-    supabase.from("couple_reports").select("image_url"),
     supabase.from("profiles").select("avatar_url"),
     supabase.from("products").select("image_url"),
     supabase.from("wishes").select("image_url"),
@@ -52,12 +65,10 @@ async function getReferencedPaths() {
   ]);
   const failed = [checkins, memories, profiles, products, wishes, places, productMysteries, orderMysteries].find((result) => result.error);
   if (failed?.error) throw failed.error;
-  if (reports.error && !isMissingReportSchemaError(reports.error)) throw reports.error;
   const references = new Set<string>();
   const add = (bucket: string, rows: Array<Record<string, unknown>> | null, key: string) => rows?.forEach((row) => { const value = row[key]; if (typeof value === "string" && value) references.add(`${bucket}/${value}`); });
   add("checkin-images", checkins.data, "image_url");
   add("life-images", memories.data, "image_url");
-  if (!reports.error) add("report-images", reports.data, "image_url");
   add("avatars", profiles.data, "avatar_url");
   add("product-images", products.data, "image_url");
   add("life-images", wishes.data, "image_url");
@@ -84,6 +95,7 @@ export async function getStorageAdminData() {
     supabase.from("system_settings").select("*").eq("key", "warning_storage_mb").maybeSingle(),
   ]);
   const files = filesByBucket.flat();
+  const reportRefs = await referencedReportPaths(files);
   const now = Date.now();
   const recentBoundary = now - 30 * 86_400_000;
   const totalSize = files.reduce((sum, item) => sum + item.size, 0);
@@ -96,7 +108,9 @@ export async function getStorageAdminData() {
     recentSize: recent.reduce((sum, item) => sum + item.size, 0),
     largest: [...files].sort((a, b) => b.size - a.size).slice(0, 10),
     oversized: files.filter((item) => item.size > thresholdFor(item)).sort((a, b) => b.size - a.size),
-    orphans: files.filter((item) => !references.has(`${item.bucket}/${item.path}`)),
+    orphans: files.filter((item) => item.bucket === "report-images"
+      ? Boolean(item.createdAt && Date.parse(item.createdAt) < now - 86_400_000 && !reportRefs.has(item.path))
+      : !references.has(`${item.bucket}/${item.path}`)),
     warningMb: Number(settingRes.data?.value ?? 800),
     bucketStats: buckets.map((bucket) => {
       const matches = files.filter((item) => item.bucket === bucket);

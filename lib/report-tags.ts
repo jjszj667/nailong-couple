@@ -43,7 +43,7 @@ export function isMissingReportSchemaError(error: unknown): boolean {
     code === "42P01" ||
     code === "PGRST205" ||
     code === "42883" ||
-    /couple_reports|report-images|submit_report|does not exist|Could not find the table|Bucket not found/i.test(
+    /relation .* does not exist|Could not find the table|Bucket not found/i.test(
       message,
     )
   );

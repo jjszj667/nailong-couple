@@ -1,4 +1,4 @@
--- 在 Supabase SQL Editor 执行 202612240001_couple_reports.sql 后，可运行本脚本做只读结构断言。
+-- 在 Supabase SQL Editor 执行 两份 20261224 报备迁移 后，可运行本脚本做只读结构断言。
 -- 业务场景手动验证清单（建议在测试账号下按步核对）：
 -- 1. 奖励封顶验证：同一用户当天连续提交 6 次报备（每次间隔 > 30s），
 --    前 5 次每次 reward = 2、钱包各 +2，第 6 次 reward = 0、today_total = 10；
@@ -65,6 +65,21 @@ begin
      or greatest(0, least(2, 10 - 10)) <> 0 then
     raise exception 'reward cap formula failed';
   end if;
+
+  if not has_column_privilege('authenticated','public.couple_reports','deleted_at','UPDATE')
+     or exists (select 1 from information_schema.columns c
+       where c.table_schema = 'public' and c.table_name = 'couple_reports'
+         and c.column_name <> 'deleted_at'
+         and has_column_privilege('authenticated','public.couple_reports',c.column_name,'UPDATE'))
+     or has_table_privilege('authenticated','public.couple_reports','INSERT,TRUNCATE')
+     or has_table_privilege('authenticated','public.report_receipts','INSERT,UPDATE,DELETE,TRUNCATE')
+     or has_function_privilege('anon','public.submit_report(text,double precision,double precision,real,text,text,text,uuid)','EXECUTE')
+  then raise exception 'unsafe report privileges'; end if;
+
+  if exists (select 1 from public.couple_reports c where not exists
+    (select 1 from public.report_receipts r where r.report_id = c.id and r.user_id = c.user_id
+      and r.request_id = c.request_id and r.reward = c.reward))
+  then raise exception 'missing report receipt'; end if;
 
   raise notice 'couple_reports schema & rule assertions passed';
 end;

@@ -31,7 +31,7 @@ function target(path: string, kind: "ok" | "error", message: string) {
 }
 
 function errorText(error: unknown) {
-  const raw = error instanceof Error ? error.message : String(error);
+  const raw = error && typeof error === "object" && "message" in error ? String(error.message) : String(error);
   if (
     [
       "请选择一张照片。",
@@ -73,6 +73,7 @@ function errorText(error: unknown) {
       "这次回应已经发过奖励，之后只能修改文字，不能重复改动奖励。",
     MYSTERY_NOT_READY: "奶龙还在准备这个惊喜，请再等一下。",
     MYSTERY_ALREADY_REVEALED: "这个惊喜已经揭晓，不能再修改啦。",
+    REPORT_PAIR_REQUIRED: "请先在情侣设置中绑定双方账号。",
     REPORT_TOO_FREQUENT: "刚刚报备过啦，30 秒后再来～",
     AUTH_REQUIRED: "请先登录再进行操作。",
     LOCATION_REQUIRED: "需要先获取当前位置才能报备。",
@@ -1303,15 +1304,19 @@ export async function cleanupExpiredTrashAction(formData: FormData) {
   const [photoDelete, placeDelete, reportDelete] = await Promise.all([
     photos.length ? supabase.from("memory_photos").delete().in("id", photos.map((item) => item.id)) : Promise.resolve({ error: null }),
     places.length ? supabase.from("places").delete().in("id", places.map((item) => item.id)) : Promise.resolve({ error: null }),
-    reports.length ? supabase.from("couple_reports").delete().in("id", reports.map((item) => item.id)) : Promise.resolve({ error: null }),
+    reports.length ? supabase.from("couple_reports").delete().in("id", reports.map((item) => item.id)).lt("deleted_at", before).select("image_url") : Promise.resolve({ error: null, data: [] }),
   ]);
   if (photoDelete.error || placeDelete.error || reportDelete.error) redirect(target("/admin/storage", "error", errorText(photoDelete.error ?? placeDelete.error ?? reportDelete.error)));
   const lifePaths = [...photos, ...places].map((item) => item.image_url).filter((value): value is string => Boolean(value));
-  const reportPaths = reports.map((item) => item.image_url).filter((value): value is string => Boolean(value));
+  const reportPaths = (reportDelete.data ?? []).map((item) => item.image_url).filter((value): value is string => Boolean(value));
   if (lifePaths.length) await supabase.storage.from("life-images").remove(lifePaths);
-  if (reportPaths.length) await supabase.storage.from("report-images").remove(reportPaths);
+  if (reportPaths.length) {
+    const removal = await supabase.storage.from("report-images").remove(reportPaths);
+    if (removal.error || removal.data?.length !== reportPaths.length)
+      redirect(target("/admin/storage", "error", "部分报备照片未能清除，请稍后检查孤立文件。"));
+  }
   revalidatePath("/", "layout");
-  redirect(target("/admin/storage", "ok", `已永久清理 ${photos.length + places.length + reports.length} 条超过 30 天的回收站记录。`));
+  redirect(target("/admin/storage", "ok", `已永久清理 ${photos.length + places.length + reportPaths.length} 条超过 30 天的回收站记录。`));
 }
 
 export async function restoreDeletedItemAction(formData: FormData) {
@@ -1352,11 +1357,15 @@ export async function permanentlyDeleteItemAction(formData: FormData) {
     ? supabase.from("memory_photos").delete().eq("id", id.data).eq("user_id", profile.id)
     : type === "place"
       ? supabase.from("places").delete().eq("id", id.data).eq("created_by", profile.id)
-      : supabase.from("couple_reports").delete().eq("id", id.data).eq("user_id", profile.id);
+      : supabase.from("couple_reports").delete().eq("id", id.data).eq("user_id", profile.id).not("deleted_at", "is", null).select("id").single();
   const { error } = await deletion;
   if (error) redirect(target("/profile/recently-deleted", "error", errorText(error)));
   const bucket = type === "report" ? "report-images" : "life-images";
-  if (item.image_url) await supabase.storage.from(bucket).remove([item.image_url]);
+  if (item.image_url) {
+    const removal = await supabase.storage.from(bucket).remove([item.image_url]);
+    if (removal.error || !removal.data?.length)
+      redirect(target("/profile/recently-deleted", "error", "记录已删除，但照片未确认清除，请联系管理员检查孤立文件。"));
+  }
   revalidatePath("/", "layout");
   redirect(target("/profile/recently-deleted", "ok", "记录和对应照片已永久删除。"));
 }
@@ -1398,8 +1407,8 @@ export async function submitReportAction(
   const file = formData.get("image");
   const parsed = z
     .object({
-      latitude: z.coerce.number().min(-90).max(90),
-      longitude: z.coerce.number().min(-180).max(180),
+      latitude: z.string().trim().min(1).pipe(z.coerce.number<string>().min(-90).max(90)),
+      longitude: z.string().trim().min(1).pipe(z.coerce.number<string>().min(-180).max(180)),
       accuracy: z.preprocess(
         (v) => (v === "" || v === null || v === undefined ? undefined : v),
         z.coerce.number().min(0).max(100000).optional(),
@@ -1433,24 +1442,27 @@ export async function submitReportAction(
     return { ok: false, message: "请先拍一张照片再报备。" };
   }
 
-  let uploadedPath: string | null = null;
+  const supabase = await createClient();
+  const bucket = supabase.storage.from("report-images");
+  let pendingPath: string | null = null;
+  let rpcStarted = false;
   try {
     validateImage(file);
     const gcj = wgs84ToGcj02(parsed.data.latitude, parsed.data.longitude);
-    const supabase = await createClient();
     const path = `${profile.id}/${storageDatePath()}/${crypto.randomUUID()}.${extensionFor(file)}`;
 
+    pendingPath = path;
     const [address, uploadResult] = await Promise.all([
       reverseGeocodeAmap(gcj.lat, gcj.lng),
-      supabase.storage.from("report-images").upload(path, file, {
+      bucket.upload(path, file, {
         contentType: file.type,
         upsert: false,
-        cacheControl: "31536000",
+        cacheControl: "60",
       }),
     ]);
 
     if (uploadResult.error) throw uploadResult.error;
-    uploadedPath = path;
+    rpcStarted = true;
 
     const { data, error } = await supabase.rpc("submit_report", {
       p_image_url: path,
@@ -1464,7 +1476,9 @@ export async function submitReportAction(
     });
     if (error) throw error;
 
-    const payload = (data ?? {}) as { id?: string; reward?: number; today_total?: number };
+    const payload = (data ?? {}) as { id?: string; reward?: number; today_total?: number; replayed?: boolean };
+    if (!payload.id) throw new Error("REPORT_RESULT_UNKNOWN");
+    if (payload.replayed === false) pendingPath = null;
     const reward = Number(payload.reward ?? 0);
     const todayTotal = Number(payload.today_total ?? 0);
 
@@ -1484,11 +1498,22 @@ export async function submitReportAction(
           : "报备成功！今日报备奖励已满",
     };
   } catch (error) {
-    if (uploadedPath) {
-      const supabase = await createClient();
-      await supabase.storage.from("report-images").remove([uploadedPath]);
-    }
     return { ok: false, message: errorText(error) };
+  } finally {
+    // A timeout can follow a committed RPC. Only discard a confirmed unused upload.
+    if (pendingPath) {
+      try {
+        const lookup = rpcStarted
+          ? await supabase.from("couple_reports").select("id").eq("image_url", pendingPath).limit(1)
+          : { data: [], error: null };
+        if (!lookup.error && lookup.data?.length === 0) {
+          const { error } = await bucket.remove([pendingPath]);
+          if (error) console.warn("Report upload cleanup deferred");
+        }
+      } catch {
+        console.warn("Report upload cleanup deferred");
+      }
+    }
   }
 }
 

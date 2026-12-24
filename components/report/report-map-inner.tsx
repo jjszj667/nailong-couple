@@ -39,17 +39,20 @@ function loadAmapScript(key: string, securityCode?: string): Promise<AMapGlobal>
       const script = document.createElement("script");
       script.src = `https://webapi.amap.com/maps?v=2.0&key=${encodeURIComponent(key)}`;
       script.async = true;
-      script.onload = () => {
-        if (window.AMap) resolve(window.AMap);
-        else {
-          amapLoaderPromise = null;
-          reject(new Error("AMap global missing after script load"));
-        }
-      };
-      script.onerror = () => {
+      const fail = () => {
+        window.clearTimeout(timer);
+        script.onload = script.onerror = null;
+        script.remove();
         amapLoaderPromise = null;
-        reject(new Error("Failed to load AMap JS API"));
+        reject(new Error("AMap unavailable"));
       };
+      const timer = window.setTimeout(fail, 10000);
+      script.onload = () => {
+        window.clearTimeout(timer);
+        if (window.AMap) resolve(window.AMap);
+        else fail();
+      };
+      script.onerror = fail;
       document.head.appendChild(script);
     });
   }
@@ -110,7 +113,7 @@ export function ReportMapInner({
 
   return (
     <div className="relative h-44 w-full overflow-hidden rounded-2xl border border-amber-200/70 bg-amber-50/50">
-      <div ref={containerRef} className="size-full" />
+      <div data-glass-skip="" ref={containerRef} className="size-full" />
       {status === "loading" && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-amber-50/70 text-xs font-medium text-muted backdrop-blur-xs">
           正在加载高德地图…

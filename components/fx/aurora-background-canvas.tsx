@@ -115,6 +115,8 @@ export function AuroraBackgroundCanvas() {
     const vs = compileShader(gl, gl.VERTEX_SHADER, VERTEX_SHADER);
     const fs = compileShader(gl, gl.FRAGMENT_SHADER, FRAGMENT_SHADER);
     if (!vs || !fs) {
+      if (vs) gl.deleteShader(vs);
+      if (fs) gl.deleteShader(fs);
       queueMicrotask(() => setFallback(true));
       return;
     }
@@ -139,6 +141,13 @@ export function AuroraBackgroundCanvas() {
     }
 
     const buffer = gl.createBuffer();
+    if (!buffer) {
+      gl.deleteProgram(program);
+      gl.deleteShader(vs);
+      gl.deleteShader(fs);
+      queueMicrotask(() => setFallback(true));
+      return;
+    }
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
     gl.bufferData(
       gl.ARRAY_BUFFER,
@@ -196,7 +205,13 @@ export function AuroraBackgroundCanvas() {
       rafId = window.requestAnimationFrame(render);
     };
 
+    const onLost = () => {
+      paused = true;
+      window.cancelAnimationFrame(rafId);
+      setFallback(true);
+    };
     const onVisibility = () => {
+      if (gl.isContextLost() || paused === document.hidden) return;
       paused = document.hidden;
       if (paused) {
         window.cancelAnimationFrame(rafId);
@@ -205,6 +220,7 @@ export function AuroraBackgroundCanvas() {
       }
     };
 
+    canvas.addEventListener("webglcontextlost", onLost);
     window.addEventListener("resize", resize, { passive: true });
     window.addEventListener("pointermove", onPointerMove, { passive: true });
     document.addEventListener("visibilitychange", onVisibility);
@@ -215,6 +231,7 @@ export function AuroraBackgroundCanvas() {
 
     return () => {
       window.cancelAnimationFrame(rafId);
+      canvas.removeEventListener("webglcontextlost", onLost);
       window.removeEventListener("resize", resize);
       window.removeEventListener("pointermove", onPointerMove);
       document.removeEventListener("visibilitychange", onVisibility);
@@ -223,7 +240,7 @@ export function AuroraBackgroundCanvas() {
       gl.deleteShader(vs);
       gl.deleteShader(fs);
     };
-  }, []);
+  }, [fallback]);
 
   if (fallback) {
     return (

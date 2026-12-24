@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, X } from "lucide-react";
@@ -122,7 +123,7 @@ export function MorphingAlbum({ months }: { months: MorphingMemoryMonth[] }) {
         ))}
       </div>
 
-      <AnimatePresence>
+      {typeof document !== "undefined" && createPortal(<AnimatePresence>
         {activePhoto && (
           <motion.div
             initial={{ opacity: 0 }}
@@ -201,7 +202,7 @@ export function MorphingAlbum({ months }: { months: MorphingMemoryMonth[] }) {
             </motion.div>
           </motion.div>
         )}
-      </AnimatePresence>
+      </AnimatePresence>, document.body)}
     </>
   );
 }

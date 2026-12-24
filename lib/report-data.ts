@@ -73,14 +73,15 @@ export async function getReportsData({
     await Promise.all([
       supabase
         .from("couple_reports")
-        .select("*")
+        .select("*", { count: "exact" })
         .is("deleted_at", null)
         .gte("report_date", since)
         .order("created_at", { ascending: false })
         .limit(120),
       supabase
-        .from("couple_reports")
+        .from("report_receipts")
         .select("reward")
+        .gt("reward", 0)
         .eq("user_id", profile.id)
         .eq("report_date", today),
       supabase
@@ -158,7 +159,7 @@ export async function getReportsData({
     today,
     todayReward,
     groups,
-    totalCount: enriched.length,
+    totalCount: reportsRes.count ?? enriched.length,
   };
 }
 

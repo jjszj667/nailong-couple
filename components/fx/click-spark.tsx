@@ -145,11 +145,20 @@ export function ClickSpark() {
       spawn(event.clientX, event.clientY);
     };
 
+    const pause = () => {
+      if (!document.hidden) return;
+      window.cancelAnimationFrame(rafId);
+      running = false;
+      sparks.length = 0;
+      ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+    };
+    document.addEventListener("visibilitychange", pause);
     window.addEventListener("resize", resize, { passive: true });
     window.addEventListener("pointerdown", onPointerDown, { passive: true });
 
     return () => {
       window.cancelAnimationFrame(rafId);
+      document.removeEventListener("visibilitychange", pause);
       window.removeEventListener("resize", resize);
       window.removeEventListener("pointerdown", onPointerDown);
     };

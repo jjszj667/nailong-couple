@@ -146,6 +146,7 @@ html[data-motion="lite"] *,
 html[data-motion="lite"] *::before,
 html[data-motion="lite"] *::after {
   scroll-behavior: auto !important;
+  animation-delay: 0ms !important;
   animation-duration: 0.01ms !important;
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;
@@ -156,4 +157,10 @@ html[data-motion="lite"] .report-cta-ring,
 html[data-motion="lite"] .report-nav-pulse,
 html[data-motion="lite"] .fx-achievement-sweep::after {
   display: none !important;
+}
+
+html[data-motion="lite"]::view-transition-group(*),
+html[data-motion="lite"]::view-transition-old(*),
+html[data-motion="lite"]::view-transition-new(*) {
+  animation: none !important;
 }

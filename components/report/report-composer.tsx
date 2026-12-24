@@ -1,6 +1,7 @@
 "use client";
 
 import { startTransition, useActionState, useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import {
@@ -52,11 +53,15 @@ export function ReportComposer({
   const [requestId, setRequestId] = useState<string>(() => crypto.randomUUID());
   const [showFeedback, setShowFeedback] = useState(false);
 
+  const cameraEpoch = useRef(0);
+  const locationEpoch = useRef(0);
+  const photoEpoch = useRef(0);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const previewUrlRef = useRef<string | null>(null);
 
   const stopCamera = useCallback(() => {
+    cameraEpoch.current++;
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
@@ -81,13 +86,6 @@ export function ReportComposer({
       const result = await submitReportAction(prev, fd);
       if (result?.ok) {
         stopCamera();
-        if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
-          try {
-            navigator.vibrate(30);
-          } catch {
-            // 忽略震动失败
-          }
-        }
         setShowFeedback(true);
         setOpen(false);
         clearPreview();
@@ -101,7 +99,8 @@ export function ReportComposer({
   );
 
   const requestLocation = useCallback(() => {
-    if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
+    const epoch = ++locationEpoch.current;
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
       setGeo({
         status: "error",
         message: "当前浏览器不支持定位，请使用支持定位的现代浏览器并在 HTTPS 下打开。",
@@ -111,6 +110,7 @@ export function ReportComposer({
     setGeo({ status: "locating" });
     navigator.geolocation.getCurrentPosition(
       (position) => {
+        if (epoch !== locationEpoch.current) return;
         setGeo({
           status: "ready",
           latitude: position.coords.latitude,
@@ -119,6 +119,7 @@ export function ReportComposer({
         });
       },
       (err) => {
+        if (epoch !== locationEpoch.current) return;
         const message =
           err.code === err.PERMISSION_DENIED
             ? "定位权限被拒绝，请在浏览器设置中允许本网站获取位置后再试。"
@@ -134,7 +135,9 @@ export function ReportComposer({
   const startCamera = useCallback(
     async (mode: "environment" | "user") => {
       stopCamera();
+      const epoch = cameraEpoch.current;
       setCameraError(null);
+      setCameraMode("live");
       if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
         setCameraMode("fallback");
         setCameraError("当前环境无法直接调用摄像头，可改用系统相机拍照。");
@@ -149,13 +152,16 @@ export function ReportComposer({
           },
           audio: false,
         });
-        streamRef.current = stream;
-        setCameraMode("live");
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          await videoRef.current.play().catch(() => {});
+        if (cameraEpoch.current !== epoch || !videoRef.current || document.hidden) {
+          stream.getTracks().forEach((track) => track.stop());
+          return;
         }
+        streamRef.current = stream;
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play();
       } catch {
+        if (epoch !== cameraEpoch.current) return;
+        stopCamera();
         setCameraMode("fallback");
         setCameraError("未能打开实时摄像头（可能未授权或非 HTTPS 环境），可点击下方拍照或选图。");
       }
@@ -163,32 +169,36 @@ export function ReportComposer({
     [stopCamera],
   );
 
-  // 面板关闭或卸载时释放 MediaStream 与临时预览 URL
+  // Each request belongs to a mounted viewfinder. A late grant must never revive it.
   useEffect(() => {
-    if (!open) {
-      stopCamera();
-      return;
-    }
-    if (videoRef.current && streamRef.current && !photoPreview) {
-      videoRef.current.srcObject = streamRef.current;
-      void videoRef.current.play().catch(() => {});
-    }
+    if (!open || photoPreview) return;
+    const sync = () => {
+      if (document.hidden) stopCamera();
+      else void startCamera(facingMode);
+    };
+    const frame = requestAnimationFrame(sync);
+    document.addEventListener("visibilitychange", sync);
+    window.addEventListener("pagehide", stopCamera);
     return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener("visibilitychange", sync);
+      window.removeEventListener("pagehide", stopCamera);
       stopCamera();
     };
-  }, [open, photoPreview, stopCamera]);
+  }, [open, photoPreview, facingMode, startCamera, stopCamera]);
 
-  useEffect(() => {
-    return () => {
-      stopCamera();
-      if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
-    };
-  }, [stopCamera]);
+  useEffect(() => () => {
+    photoEpoch.current++;
+    locationEpoch.current++;
+    if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+  }, []);
 
   async function processPhoto(rawFile: File) {
+    const epoch = ++photoEpoch.current;
     setCompressing(true);
     try {
       const compressed = await compressImage(rawFile, "memory");
+      if (epoch !== photoEpoch.current) return;
       if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
       const url = URL.createObjectURL(compressed.file);
       previewUrlRef.current = url;
@@ -199,9 +209,9 @@ export function ReportComposer({
       );
       stopCamera();
     } catch {
-      setCameraError("照片处理失败，请重试。");
+      if (epoch === photoEpoch.current) setCameraError("照片处理失败，请重试。");
     } finally {
-      setCompressing(false);
+      if (epoch === photoEpoch.current) setCompressing(false);
     }
   }
 
@@ -218,9 +228,10 @@ export function ReportComposer({
       ctx.scale(-1, 1);
     }
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const epoch = ++photoEpoch.current;
     canvas.toBlob(
       (blob) => {
-        if (!blob) return;
+        if (!blob || photoEpoch.current !== epoch) return;
         const file = new File([blob], `report-${Date.now()}.jpg`, {
           type: "image/jpeg",
         });
@@ -233,7 +244,6 @@ export function ReportComposer({
 
   function handleRetake() {
     clearPreview();
-    void startCamera(facingMode);
   }
 
   function handleOpen() {
@@ -241,18 +251,20 @@ export function ReportComposer({
     setRequestId(crypto.randomUUID());
     setOpen(true);
     requestLocation();
-    if (!photoPreview) {
-      void startCamera(facingMode);
-    }
+
   }
 
   function handleFlipCamera() {
     const next = facingMode === "environment" ? "user" : "environment";
     setFacingMode(next);
-    void startCamera(next);
+    stopCamera();
   }
 
   function handleClose() {
+    photoEpoch.current++;
+    locationEpoch.current++;
+    setCompressing(false);
+    clearPreview();
     stopCamera();
     setOpen(false);
   }
@@ -317,7 +329,7 @@ export function ReportComposer({
         </div>
       )}
 
-      <AnimatePresence>
+      {typeof document !== "undefined" && createPortal(<AnimatePresence>
         {open && (
           <motion.div
             initial={{ opacity: 0 }}
@@ -325,6 +337,7 @@ export function ReportComposer({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.22 }}
             className="fixed inset-0 z-[70] flex items-end justify-center bg-black/65 p-0 backdrop-blur-md sm:items-center sm:p-4"
+            data-glass-skip=""
             role="dialog"
             aria-modal="true"
             aria-label="拍照报备"
@@ -345,6 +358,7 @@ export function ReportComposer({
                 </div>
                 <button
                   type="button"
+                  disabled={isPending}
                   onClick={handleClose}
                   aria-label="关闭报备面板"
                   className="flex size-9 items-center justify-center rounded-full bg-stone-100 text-stone-600 hover:bg-stone-200"
@@ -417,6 +431,7 @@ export function ReportComposer({
                   ) : cameraMode === "live" ? (
                     <>
                       <video
+                        data-glass-skip=""
                         ref={videoRef}
                         autoPlay
                         playsInline
@@ -570,7 +585,7 @@ export function ReportComposer({
             </motion.div>
           </motion.div>
         )}
-      </AnimatePresence>
+      </AnimatePresence>, document.body)}
     </div>
   );
 }
