@@ -15,12 +15,12 @@ export const metadata = { title: "最近删除" };
 export default async function RecentlyDeletedPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   const [items, flash] = await Promise.all([getRecentlyDeletedData(), searchParams]);
   return <main className="page-shell py-7 sm:py-10">
-    <FeatureHero feature="profile"><h1>最近删除</h1><p>照片和足迹在这里保留 30 天，之后管理员可以永久清理。</p></FeatureHero>
+    <FeatureHero feature="profile"><h1>最近删除</h1><p>照片、足迹和报备在这里保留 30 天，之后管理员可以永久清理。</p></FeatureHero>
     <Flash {...flash} />
     {items.length ? <div className="grid gap-4 sm:grid-cols-2">{items.map((item) => <Card key={`${item.type}-${item.id}`}>
       <MediaImage src={item.signedUrl} alt={item.title} className="aspect-[4/3] w-full rounded-2xl" />
       <p className="mt-4 font-black text-brown">{item.title}</p>
-      <p className="mt-1 text-xs text-muted">{item.type === "memory" ? "回忆照片" : "足迹"} · 原日期 {formatDate(item.originalDate)} · 删除于 {formatDate(item.deletedAt, true)}</p>
+      <p className="mt-1 text-xs text-muted">{item.type === "memory" ? "回忆照片" : item.type === "place" ? "足迹" : "情侣报备"} · 原日期 {formatDate(item.originalDate)} · 删除于 {formatDate(item.deletedAt, true)}</p>
       <div className="mt-4 flex flex-wrap gap-2">
         <form action={restoreDeletedItemAction}><input type="hidden" name="id" value={item.id} /><input type="hidden" name="type" value={item.type} /><SubmitButton pendingText="正在恢复…"><RotateCcw className="size-4" />恢复</SubmitButton></form>
         <form action={permanentlyDeleteItemAction}><input type="hidden" name="id" value={item.id} /><input type="hidden" name="type" value={item.type} /><ConfirmSubmitButton message="永久删除后无法恢复，确定继续吗？" className="bg-stone-100 text-red-600 shadow-none"><Trash2 className="size-4" />永久删除</ConfirmSubmitButton></form>

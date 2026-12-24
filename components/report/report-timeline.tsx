@@ -1,0 +1,250 @@
+"use client";
+
+import { useState } from "react";
+import { motion } from "motion/react";
+import { ExternalLink, Map, MapPin, Trash2 } from "lucide-react";
+import { deleteReportAction } from "@/app/actions";
+import { hasAmapClientKey, ReportMap } from "@/components/report/report-map";
+import { ConfirmSubmitButton } from "@/components/ui/confirm-submit-button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { MediaImage } from "@/components/ui/media-image";
+import { amapMarkerUrl } from "@/lib/geo";
+import { getReportTagMeta } from "@/lib/report-tags";
+import type { ReportDateGroup, ReportFeedItem } from "@/lib/report-data";
+import { cn, formatDate } from "@/lib/utils";
+
+type FilterValue = "all" | "mine" | "partner";
+
+function cardRotation(seed: string): number {
+  let hash = 0;
+  for (let i = 0; i < seed.length; i++) {
+    hash = (hash * 31 + seed.charCodeAt(i)) | 0;
+  }
+  return ((Math.abs(hash) % 29) - 14) / 10; // -1.4deg ~ +1.4deg
+}
+
+function formatTimeOnly(iso: string) {
+  return new Intl.DateTimeFormat("zh-CN", {
+    timeZone: "Asia/Shanghai",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(iso));
+}
+
+function ReportPolaroidCard({ item, index }: { item: ReportFeedItem; index: number }) {
+  const [showMap, setShowMap] = useState(false);
+  const tag = getReportTagMeta(item.tag);
+  const tilt = cardRotation(item.id);
+  const locationLabel =
+    item.address || `${item.latitude.toFixed(5)}, ${item.longitude.toFixed(5)}`;
+
+  return (
+    <motion.article
+      initial={{ opacity: 0, y: 24, filter: "blur(6px)", rotate: tilt }}
+      whileInView={{ opacity: 1, y: 0, filter: "blur(0px)", rotate: tilt }}
+      whileHover={{ rotate: 0, y: -6, scale: 1.015 }}
+      viewport={{ once: true, margin: "-24px" }}
+      transition={{
+        type: "spring",
+        stiffness: 260,
+        damping: 22,
+        delay: Math.min(index * 0.05, 0.25),
+      }}
+      className="polaroid-card group relative rounded-[24px] border border-white/90 bg-white/95 p-3 pb-4 shadow-[0_14px_34px_rgba(92,68,32,0.12)] backdrop-blur-md"
+    >
+      <div className="relative overflow-hidden rounded-[18px] bg-amber-50">
+        <MediaImage
+          src={item.signed_url}
+          alt={`${item.author_name} 的报备照片`}
+          className="aspect-[4/3] w-full transition-transform duration-500 group-hover:scale-[1.03]"
+        />
+        <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-white/90 px-2.5 py-1 text-xs font-extrabold text-brown shadow-sm backdrop-blur-md">
+          <span>{tag.emoji}</span>
+          <span>{tag.label}</span>
+        </span>
+        {item.reward > 0 && (
+          <span className="absolute right-2.5 top-2.5 rounded-full bg-amber-400/95 px-2.5 py-0.5 text-[11px] font-black text-brown shadow-sm">
+            +{item.reward} 币
+          </span>
+        )}
+      </div>
+
+      <div className="mt-3 px-1">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            {item.author_avatar ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={item.author_avatar}
+                alt={item.author_name}
+                className="size-6 rounded-full border border-amber-200 object-cover"
+              />
+            ) : (
+              <span className="flex size-6 items-center justify-center rounded-full bg-amber-100 text-[11px] font-black text-nailong-deep">
+                {item.author_name.slice(0, 1)}
+              </span>
+            )}
+            <span className="truncate text-sm font-black text-brown">
+              {item.author_name}
+            </span>
+          </div>
+          <time dateTime={item.created_at} className="shrink-0 text-xs font-semibold text-muted">
+            {formatTimeOnly(item.created_at)}
+          </time>
+        </div>
+
+        {item.note && (
+          <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-brown">
+            {item.note}
+          </p>
+        )}
+
+        <div className="mt-2.5 flex items-start gap-1.5 text-xs text-muted">
+          <MapPin className="mt-0.5 size-3.5 shrink-0 text-nailong-deep" />
+          <span className="min-w-0 flex-1 break-words leading-5">
+            {locationLabel}
+            {item.accuracy_m ? `（±${Math.round(item.accuracy_m)}m）` : ""}
+          </span>
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <a
+            href={amapMarkerUrl(item.latitude, item.longitude, item.address || `${item.author_name}的报备`)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50/90 px-3 py-1 text-xs font-bold text-nailong-deep hover:bg-amber-100"
+          >
+            <ExternalLink className="size-3" />
+            在地图中打开
+          </a>
+
+          {hasAmapClientKey && (
+            <button
+              type="button"
+              onClick={() => setShowMap((v) => !v)}
+              className="inline-flex items-center gap-1 rounded-full border border-stone-200 bg-stone-50 px-3 py-1 text-xs font-bold text-brown hover:bg-stone-100"
+            >
+              <Map className="size-3" />
+              {showMap ? "收起小地图" : "展开小地图"}
+            </button>
+          )}
+
+          {item.is_mine && (
+            <form action={deleteReportAction} className="ml-auto">
+              <input type="hidden" name="report_id" value={item.id} />
+              <ConfirmSubmitButton
+                message="这条报备将移入最近删除，30 天内可以恢复。"
+                className="min-h-0 rounded-full bg-red-50 px-2.5 py-1 text-xs font-bold text-red-600 shadow-none hover:bg-red-100"
+              >
+                <Trash2 className="size-3" />
+                删除
+              </ConfirmSubmitButton>
+            </form>
+          )}
+        </div>
+
+        {showMap && (
+          <div className="mt-3">
+            <ReportMap
+              latitude={item.latitude}
+              longitude={item.longitude}
+              label={item.address || `${item.author_name} · ${tag.label}`}
+            />
+          </div>
+        )}
+      </div>
+    </motion.article>
+  );
+}
+
+export function ReportTimeline({
+  groups,
+  partnerName,
+}: {
+  groups: ReportDateGroup[];
+  partnerName?: string | null;
+}) {
+  const [filter, setFilter] = useState<FilterValue>("all");
+
+  const tabs: Array<{ value: FilterValue; label: string }> = [
+    { value: "all", label: "全部" },
+    { value: "mine", label: "我" },
+    { value: "partner", label: partnerName || "TA" },
+  ];
+
+  const filteredGroups = groups
+    .map((group) => ({
+      date: group.date,
+      items: group.items.filter((item) => {
+        if (filter === "mine") return item.is_mine;
+        if (filter === "partner") return !item.is_mine;
+        return true;
+      }),
+    }))
+    .filter((group) => group.items.length > 0);
+
+  return (
+    <section aria-label="报备时间线">
+      <div className="mb-5 flex items-center justify-between gap-3">
+        <div
+          role="tablist"
+          aria-label="筛选报备人"
+          className="inline-flex rounded-full border border-amber-200/80 bg-white/80 p-1 shadow-xs backdrop-blur-md"
+        >
+          {tabs.map((tab) => {
+            const active = filter === tab.value;
+            return (
+              <button
+                key={tab.value}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setFilter(tab.value)}
+                className={cn(
+                  "relative rounded-full px-4 py-1.5 text-xs font-extrabold transition-colors",
+                  active ? "text-brown" : "text-muted hover:text-brown",
+                )}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="report-filter-pill"
+                    transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                    className="absolute inset-0 -z-10 rounded-full bg-nailong shadow-xs"
+                  />
+                )}
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {filteredGroups.length === 0 ? (
+        <EmptyState
+          icon={MapPin}
+          title="还没有报备记录"
+          description="点上方「立即拍照报备」，发第一张带位置的照片吧。"
+        />
+      ) : (
+        <div className="space-y-7">
+          {filteredGroups.map((group) => (
+            <div key={group.date}>
+              <div className="mb-3 flex items-center gap-2">
+                <span className="h-2.5 w-2.5 rounded-full bg-nailong ring-4 ring-amber-100" />
+                <h2 className="text-sm font-black text-brown">
+                  {formatDate(group.date)}
+                </h2>
+                <span className="text-xs text-muted">{group.items.length} 条</span>
+              </div>
+              <div className="grid gap-5 sm:grid-cols-2">
+                {group.items.map((item, idx) => (
+                  <ReportPolaroidCard key={item.id} item={item} index={idx} />
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}

@@ -1,0 +1,126 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+
+type AMapInstance = {
+  destroy: () => void;
+  add: (overlay: unknown) => void;
+};
+
+type AMapGlobal = {
+  Map: new (
+    container: HTMLElement,
+    opts: { zoom: number; center: [number, number]; viewMode?: string },
+  ) => AMapInstance;
+  Marker: new (opts: { position: [number, number]; title?: string }) => unknown;
+};
+
+declare global {
+  interface Window {
+    _AMapSecurityConfig?: { securityJsCode: string };
+    AMap?: AMapGlobal;
+  }
+}
+
+let amapLoaderPromise: Promise<AMapGlobal> | null = null;
+
+function loadAmapScript(key: string, securityCode?: string): Promise<AMapGlobal> {
+  if (typeof window === "undefined") {
+    return Promise.reject(new Error("AMap requires browser environment"));
+  }
+  if (window.AMap) {
+    return Promise.resolve(window.AMap);
+  }
+  if (!amapLoaderPromise) {
+    amapLoaderPromise = new Promise<AMapGlobal>((resolve, reject) => {
+      if (securityCode) {
+        window._AMapSecurityConfig = { securityJsCode: securityCode };
+      }
+      const script = document.createElement("script");
+      script.src = `https://webapi.amap.com/maps?v=2.0&key=${encodeURIComponent(key)}`;
+      script.async = true;
+      script.onload = () => {
+        if (window.AMap) resolve(window.AMap);
+        else {
+          amapLoaderPromise = null;
+          reject(new Error("AMap global missing after script load"));
+        }
+      };
+      script.onerror = () => {
+        amapLoaderPromise = null;
+        reject(new Error("Failed to load AMap JS API"));
+      };
+      document.head.appendChild(script);
+    });
+  }
+  return amapLoaderPromise;
+}
+
+export function ReportMapInner({
+  latitude,
+  longitude,
+  label,
+}: {
+  latitude: number;
+  longitude: number;
+  label?: string;
+}) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+
+  useEffect(() => {
+    const key = process.env.NEXT_PUBLIC_AMAP_KEY?.trim();
+    const securityCode = process.env.NEXT_PUBLIC_AMAP_SECURITY_CODE?.trim();
+    if (!key) return;
+
+    let cancelled = false;
+    let map: AMapInstance | null = null;
+
+    loadAmapScript(key, securityCode)
+      .then((AMap) => {
+        if (cancelled || !containerRef.current) return;
+        const center: [number, number] = [longitude, latitude];
+        map = new AMap.Map(containerRef.current, {
+          zoom: 16,
+          center,
+          viewMode: "2D",
+        });
+        const marker = new AMap.Marker({
+          position: center,
+          title: label || "报备位置",
+        });
+        map.add(marker);
+        setStatus("ready");
+      })
+      .catch(() => {
+        if (!cancelled) setStatus("error");
+      });
+
+    return () => {
+      cancelled = true;
+      if (map) {
+        try {
+          map.destroy();
+        } catch {
+          // 忽略销毁异常
+        }
+      }
+    };
+  }, [latitude, longitude, label]);
+
+  return (
+    <div className="relative h-44 w-full overflow-hidden rounded-2xl border border-amber-200/70 bg-amber-50/50">
+      <div ref={containerRef} className="size-full" />
+      {status === "loading" && (
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-amber-50/70 text-xs font-medium text-muted backdrop-blur-xs">
+          正在加载高德地图…
+        </div>
+      )}
+      {status === "error" && (
+        <div className="absolute inset-0 flex items-center justify-center bg-amber-50/90 px-4 text-center text-xs text-muted">
+          小地图加载失败，可点击下方按钮在地图 App 中查看
+        </div>
+      )}
+    </div>
+  );
+}

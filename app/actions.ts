@@ -7,7 +7,9 @@ import { createClient } from "@/lib/supabase/server";
 import { requireAdmin, requireUser } from "@/lib/auth";
 import { loginErrorMessage } from "@/lib/login-error";
 import { getCheckinWindow } from "@/lib/checkin-windows";
+import { wgs84ToGcj02 } from "@/lib/geo";
 import { dateInShanghai } from "@/lib/life";
+import { isMissingReportSchemaError } from "@/lib/report-tags";
 import { deleteConfirmedOrphans } from "@/lib/storage-admin";
 import type {
   CheckinType,
@@ -16,6 +18,7 @@ import type {
   ProductCategory,
   ProductStatus,
   ProductType,
+  ReportTag,
   WishCategory,
   WishStatus,
 } from "@/types/database";
@@ -70,6 +73,12 @@ function errorText(error: unknown) {
       "这次回应已经发过奖励，之后只能修改文字，不能重复改动奖励。",
     MYSTERY_NOT_READY: "奶龙还在准备这个惊喜，请再等一下。",
     MYSTERY_ALREADY_REVEALED: "这个惊喜已经揭晓，不能再修改啦。",
+    REPORT_TOO_FREQUENT: "刚刚报备过啦，30 秒后再来～",
+    AUTH_REQUIRED: "请先登录再进行操作。",
+    LOCATION_REQUIRED: "需要先获取当前位置才能报备。",
+    INVALID_REQUEST_ID: "提交编号无效，请重新提交。",
+    submit_report: "报备数据库尚未升级，请先在 Supabase 执行报备迁移脚本。",
+    couple_reports: "报备数据库尚未升级，请先在 Supabase 执行报备迁移脚本。",
   };
   return (
     Object.entries(map).find(([key]) => raw.includes(key))?.[1] ??
@@ -1281,35 +1290,43 @@ export async function cleanupExpiredTrashAction(formData: FormData) {
   if (formData.get("confirmation") !== "DELETE_EXPIRED_TRASH") redirect(target("/admin/storage", "error", "请先确认清理操作。"));
   const supabase = await createClient();
   const before = new Date(Date.now() - 30 * 86_400_000).toISOString();
-  const [photosRes, placesRes] = await Promise.all([
+  const [photosRes, placesRes, reportsRes] = await Promise.all([
     supabase.from("memory_photos").select("id,image_url").lt("deleted_at", before),
     supabase.from("places").select("id,image_url").lt("deleted_at", before),
+    supabase.from("couple_reports").select("id,image_url").lt("deleted_at", before),
   ]);
   if (photosRes.error || placesRes.error) redirect(target("/admin/storage", "error", errorText(photosRes.error ?? placesRes.error)));
+  if (reportsRes.error && !isMissingReportSchemaError(reportsRes.error)) redirect(target("/admin/storage", "error", errorText(reportsRes.error)));
   const photos = photosRes.data ?? [];
   const places = placesRes.data ?? [];
-  const [photoDelete, placeDelete] = await Promise.all([
+  const reports = reportsRes.error ? [] : (reportsRes.data ?? []);
+  const [photoDelete, placeDelete, reportDelete] = await Promise.all([
     photos.length ? supabase.from("memory_photos").delete().in("id", photos.map((item) => item.id)) : Promise.resolve({ error: null }),
     places.length ? supabase.from("places").delete().in("id", places.map((item) => item.id)) : Promise.resolve({ error: null }),
+    reports.length ? supabase.from("couple_reports").delete().in("id", reports.map((item) => item.id)) : Promise.resolve({ error: null }),
   ]);
-  if (photoDelete.error || placeDelete.error) redirect(target("/admin/storage", "error", errorText(photoDelete.error ?? placeDelete.error)));
-  const paths = [...photos, ...places].map((item) => item.image_url).filter((value): value is string => Boolean(value));
-  if (paths.length) await supabase.storage.from("life-images").remove(paths);
+  if (photoDelete.error || placeDelete.error || reportDelete.error) redirect(target("/admin/storage", "error", errorText(photoDelete.error ?? placeDelete.error ?? reportDelete.error)));
+  const lifePaths = [...photos, ...places].map((item) => item.image_url).filter((value): value is string => Boolean(value));
+  const reportPaths = reports.map((item) => item.image_url).filter((value): value is string => Boolean(value));
+  if (lifePaths.length) await supabase.storage.from("life-images").remove(lifePaths);
+  if (reportPaths.length) await supabase.storage.from("report-images").remove(reportPaths);
   revalidatePath("/", "layout");
-  redirect(target("/admin/storage", "ok", `已永久清理 ${photos.length + places.length} 条超过 30 天的回收站记录。`));
+  redirect(target("/admin/storage", "ok", `已永久清理 ${photos.length + places.length + reports.length} 条超过 30 天的回收站记录。`));
 }
 
 export async function restoreDeletedItemAction(formData: FormData) {
   const { profile } = await requireUser();
   const id = z.uuid().safeParse(formData.get("id"));
   const type = formData.get("type");
-  if (!id.success || (type !== "memory" && type !== "place")) {
+  if (!id.success || (type !== "memory" && type !== "place" && type !== "report")) {
     redirect(target("/profile/recently-deleted", "error", "没有找到这条记录。"));
   }
   const supabase = await createClient();
   const query = type === "memory"
     ? supabase.from("memory_photos").update({ deleted_at: null }).eq("id", id.data).eq("user_id", profile.id)
-    : supabase.from("places").update({ deleted_at: null }).eq("id", id.data).eq("created_by", profile.id);
+    : type === "place"
+      ? supabase.from("places").update({ deleted_at: null }).eq("id", id.data).eq("created_by", profile.id)
+      : supabase.from("couple_reports").update({ deleted_at: null }).eq("id", id.data).eq("user_id", profile.id);
   const { error } = await query;
   if (error) redirect(target("/profile/recently-deleted", "error", errorText(error)));
   revalidatePath("/", "layout");
@@ -1320,21 +1337,174 @@ export async function permanentlyDeleteItemAction(formData: FormData) {
   const { profile } = await requireUser();
   const id = z.uuid().safeParse(formData.get("id"));
   const type = formData.get("type");
-  if (!id.success || (type !== "memory" && type !== "place")) {
+  if (!id.success || (type !== "memory" && type !== "place" && type !== "report")) {
     redirect(target("/profile/recently-deleted", "error", "没有找到这条记录。"));
   }
   const supabase = await createClient();
   const lookup = type === "memory"
     ? supabase.from("memory_photos").select("image_url").eq("id", id.data).eq("user_id", profile.id).not("deleted_at", "is", null).maybeSingle()
-    : supabase.from("places").select("image_url").eq("id", id.data).eq("created_by", profile.id).not("deleted_at", "is", null).maybeSingle();
+    : type === "place"
+      ? supabase.from("places").select("image_url").eq("id", id.data).eq("created_by", profile.id).not("deleted_at", "is", null).maybeSingle()
+      : supabase.from("couple_reports").select("image_url").eq("id", id.data).eq("user_id", profile.id).not("deleted_at", "is", null).maybeSingle();
   const { data: item, error: lookupError } = await lookup;
   if (lookupError || !item) redirect(target("/profile/recently-deleted", "error", "没有找到可永久删除的记录。"));
   const deletion = type === "memory"
     ? supabase.from("memory_photos").delete().eq("id", id.data).eq("user_id", profile.id)
-    : supabase.from("places").delete().eq("id", id.data).eq("created_by", profile.id);
+    : type === "place"
+      ? supabase.from("places").delete().eq("id", id.data).eq("created_by", profile.id)
+      : supabase.from("couple_reports").delete().eq("id", id.data).eq("user_id", profile.id);
   const { error } = await deletion;
   if (error) redirect(target("/profile/recently-deleted", "error", errorText(error)));
-  if (item.image_url) await supabase.storage.from("life-images").remove([item.image_url]);
+  const bucket = type === "report" ? "report-images" : "life-images";
+  if (item.image_url) await supabase.storage.from(bucket).remove([item.image_url]);
   revalidatePath("/", "layout");
   redirect(target("/profile/recently-deleted", "ok", "记录和对应照片已永久删除。"));
+}
+
+export type SubmitReportState = {
+  ok: boolean;
+  message: string;
+  reward?: number;
+  todayTotal?: number;
+  reportId?: string;
+  receipt?: string;
+} | null;
+
+const reportTagEnum = z.enum(["eating", "home", "work", "outside", "commute", "sleep", "other"]);
+
+async function reverseGeocodeAmap(lat: number, lng: number): Promise<string | null> {
+  const key = process.env.AMAP_WEB_SERVICE_KEY?.trim();
+  if (!key) return null;
+  try {
+    const url = `https://restapi.amap.com/v3/geocode/regeo?key=${encodeURIComponent(key)}&location=${lng.toFixed(6)},${lat.toFixed(6)}`;
+    const res = await fetch(url, { signal: AbortSignal.timeout(4000), cache: "no-store" });
+    if (!res.ok) return null;
+    const json = (await res.json()) as { status?: string; regeocode?: { formatted_address?: unknown } };
+    if (json.status === "1" && typeof json.regeocode?.formatted_address === "string") {
+      const cleaned = json.regeocode.formatted_address.trim();
+      return cleaned ? cleaned.slice(0, 200) : null;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export async function submitReportAction(
+  _prevState: SubmitReportState,
+  formData: FormData,
+): Promise<SubmitReportState> {
+  const { profile } = await requireUser();
+  const file = formData.get("image");
+  const parsed = z
+    .object({
+      latitude: z.coerce.number().min(-90).max(90),
+      longitude: z.coerce.number().min(-180).max(180),
+      accuracy: z.preprocess(
+        (v) => (v === "" || v === null || v === undefined ? undefined : v),
+        z.coerce.number().min(0).max(100000).optional(),
+      ),
+      note: z.string().trim().max(140).optional().default(""),
+      tag: reportTagEnum.optional().default("other"),
+      request_id: z.uuid(),
+    })
+    .safeParse({
+      latitude: formData.get("latitude"),
+      longitude: formData.get("longitude"),
+      accuracy: formData.get("accuracy"),
+      note: formData.get("note") ?? "",
+      tag: formData.get("tag") || "other",
+      request_id: formData.get("request_id"),
+    });
+
+  if (!parsed.success) {
+    const hasCoords =
+      formData.get("latitude") !== null &&
+      formData.get("latitude") !== "" &&
+      formData.get("longitude") !== null &&
+      formData.get("longitude") !== "";
+    return {
+      ok: false,
+      message: hasCoords ? "报备信息不完整，请检查照片和备注。" : "需要先获取当前位置才能报备。",
+    };
+  }
+
+  if (!(file instanceof File) || file.size === 0) {
+    return { ok: false, message: "请先拍一张照片再报备。" };
+  }
+
+  let uploadedPath: string | null = null;
+  try {
+    validateImage(file);
+    const gcj = wgs84ToGcj02(parsed.data.latitude, parsed.data.longitude);
+    const supabase = await createClient();
+    const path = `${profile.id}/${storageDatePath()}/${crypto.randomUUID()}.${extensionFor(file)}`;
+
+    const [address, uploadResult] = await Promise.all([
+      reverseGeocodeAmap(gcj.lat, gcj.lng),
+      supabase.storage.from("report-images").upload(path, file, {
+        contentType: file.type,
+        upsert: false,
+        cacheControl: "31536000",
+      }),
+    ]);
+
+    if (uploadResult.error) throw uploadResult.error;
+    uploadedPath = path;
+
+    const { data, error } = await supabase.rpc("submit_report", {
+      p_image_url: path,
+      p_latitude: gcj.lat,
+      p_longitude: gcj.lng,
+      p_accuracy: parsed.data.accuracy ?? null,
+      p_address: address,
+      p_note: parsed.data.note || null,
+      p_tag: parsed.data.tag as ReportTag,
+      p_request_id: parsed.data.request_id,
+    });
+    if (error) throw error;
+
+    const payload = (data ?? {}) as { id?: string; reward?: number; today_total?: number };
+    const reward = Number(payload.reward ?? 0);
+    const todayTotal = Number(payload.today_total ?? 0);
+
+    revalidatePath("/report");
+    revalidatePath("/");
+    revalidatePath("/wallet");
+
+    return {
+      ok: true,
+      reward,
+      todayTotal,
+      reportId: payload.id,
+      receipt: parsed.data.request_id,
+      message:
+        reward > 0
+          ? `报备成功！获得 +${reward} 枚奶龙币`
+          : "报备成功！今日报备奖励已满",
+    };
+  } catch (error) {
+    if (uploadedPath) {
+      const supabase = await createClient();
+      await supabase.storage.from("report-images").remove([uploadedPath]);
+    }
+    return { ok: false, message: errorText(error) };
+  }
+}
+
+export async function deleteReportAction(formData: FormData) {
+  const { profile } = await requireUser();
+  const id = z.uuid().safeParse(formData.get("report_id"));
+  if (!id.success) redirect(target("/report", "error", "没有找到这条报备。"));
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("couple_reports")
+    .update({ deleted_at: new Date().toISOString() })
+    .eq("id", id.data)
+    .eq("user_id", profile.id);
+  if (error) redirect(target("/report", "error", errorText(error)));
+  revalidatePath("/report");
+  revalidatePath("/");
+  revalidatePath("/profile/recently-deleted");
+  redirect(target("/report", "ok", "这条报备已移入最近删除，30 天内可恢复。"));
 }

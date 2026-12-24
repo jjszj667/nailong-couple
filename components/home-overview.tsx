@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarDays, Check, ChevronRight, Heart, MoonStar, Soup, Sun } from "lucide-react";
+import { CalendarDays, Check, ChevronRight, Heart, MapPinned, MoonStar, Soup, Sun } from "lucide-react";
 import { BirthdaySurprise } from "@/components/birthday-surprise";
 import { NailongCompanion } from "@/components/nailong-companion";
 import { GlassLink } from "@/components/glass/link";
@@ -8,6 +8,8 @@ import { Card } from "@/components/ui/card";
 import { Coin } from "@/components/ui/coin";
 import { MediaImage } from "@/components/ui/media-image";
 import { getCheckinWindow } from "@/lib/checkin-windows";
+import { getReportTagMeta } from "@/lib/report-tags";
+import type { PartnerLatestReport } from "@/lib/report-data";
 import { formatDate } from "@/lib/utils";
 
 type Meal = {
@@ -28,14 +30,26 @@ type OverviewProps = {
   otherToday: number;
   meals: Meal[];
   moodRecorded?: boolean;
+  partnerReport?: PartnerLatestReport | null;
 };
+
+function relativeReportTime(iso: string) {
+  const diffMin = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60000));
+  if (diffMin < 1) return "刚刚";
+  if (diffMin < 60) return `${diffMin} 分钟前`;
+  const diffHour = Math.floor(diffMin / 60);
+  if (diffHour < 24) return `${diffHour} 小时前`;
+  const diffDay = Math.floor(diffHour / 24);
+  if (diffDay < 7) return `${diffDay} 天前`;
+  return formatDate(iso);
+}
 
 function calendar(date: string) {
   return `/calendar?month=${date.slice(0, 7)}&date=${date}#day-${date}`;
 }
 
 export function HomeOverview({
-  nickname, today, total, income, admin, partner, days, relationship, event, extra, otherToday, meals, moodRecorded,
+  nickname, today, total, income, admin, partner, days, relationship, event, extra, otherToday, meals, moodRecorded, partnerReport,
 }: OverviewProps) {
   const count = meals.filter(meal => meal.done).length;
   const special = event?.daysAway === 0;
@@ -114,5 +128,36 @@ export function HomeOverview({
         </Link> : <Link href="/calendar" className="next-date"><CalendarDays />添加特别日子 <ChevronRight size={16} /></Link>}
       </Card>
     </section>
+
+    {partnerReport && (
+      <Link href="/report" className="mt-4 block" data-entry="home-partner-report">
+        <Card className="flex items-center gap-3.5 py-3.5 transition-transform hover:-translate-y-0.5">
+          <MediaImage
+            src={partnerReport.signed_url}
+            alt={`${partnerReport.author_name} 的最新报备`}
+            className="size-16 shrink-0 rounded-2xl"
+          />
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2">
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-extrabold text-nailong-deep">
+                <MapPinned className="size-3" />
+                {partnerReport.author_name} 的最新报备
+              </span>
+              <span className="text-[11px] font-semibold text-muted">
+                {relativeReportTime(partnerReport.created_at)}
+              </span>
+            </div>
+            <p className="mt-1 truncate text-sm font-black text-brown">
+              {getReportTagMeta(partnerReport.tag).emoji} {getReportTagMeta(partnerReport.tag).label}
+              {partnerReport.note ? ` · ${partnerReport.note}` : ""}
+            </p>
+            {partnerReport.address && (
+              <p className="mt-0.5 truncate text-xs text-muted">{partnerReport.address}</p>
+            )}
+          </div>
+          <ChevronRight className="size-4 shrink-0 text-muted" />
+        </Card>
+      </Link>
+    )}
   </>;
 }

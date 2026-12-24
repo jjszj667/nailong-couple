@@ -3,7 +3,7 @@
 import { GlassLayer } from "@/components/liquid-glass/glass-layer";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Boxes, CalendarDays, Camera, Home, ShoppingBag } from "lucide-react";
+import { Boxes, CalendarDays, Camera, Home, MapPinned, ShoppingBag } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ViewTransition } from "react";
 
@@ -13,6 +13,7 @@ export function DesktopNav({ admin }: { admin: boolean }) {
   const items = [
     { href: "/", label: "首页", icon: Home },
     { href: "/checkin", label: admin ? "她的签到" : "签到", icon: Camera },
+    { href: "/report", label: "报备", icon: MapPinned },
     { href: admin ? "/admin/products" : "/shop", label: admin ? "商品管理" : "商店", icon: admin ? Boxes : ShoppingBag },
     { href: "/calendar", label: "日历", icon: CalendarDays },
   ];

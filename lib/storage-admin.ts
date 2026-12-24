@@ -1,6 +1,7 @@
 import "server-only";
 
 import { requireAdmin } from "@/lib/auth";
+import { isMissingReportSchemaError } from "@/lib/report-tags";
 import { createClient } from "@/lib/supabase/server";
 
 export type StorageObjectInfo = {
@@ -10,7 +11,7 @@ export type StorageObjectInfo = {
   createdAt: string | null;
 };
 
-const buckets = ["checkin-images", "life-images", "product-images", "avatars"] as const;
+const buckets = ["checkin-images", "life-images", "report-images", "product-images", "avatars"] as const;
 
 async function listFolder(bucket: string, prefix = "", depth = 0): Promise<StorageObjectInfo[]> {
   if (depth > 8) return [];
@@ -18,7 +19,10 @@ async function listFolder(bucket: string, prefix = "", depth = 0): Promise<Stora
   const result: StorageObjectInfo[] = [];
   for (let offset = 0; ; offset += 100) {
     const { data, error } = await supabase.storage.from(bucket).list(prefix, { limit: 100, offset, sortBy: { column: "name", order: "asc" } });
-    if (error) throw error;
+    if (error) {
+      if (bucket === "report-images" && isMissingReportSchemaError(error)) return [];
+      throw error;
+    }
     const items = data ?? [];
     for (const item of items) {
       const path = prefix ? `${prefix}/${item.name}` : item.name;
@@ -35,9 +39,10 @@ async function listFolder(bucket: string, prefix = "", depth = 0): Promise<Stora
 
 async function getReferencedPaths() {
   const supabase = await createClient();
-  const [checkins, memories, profiles, products, wishes, places, productMysteries, orderMysteries] = await Promise.all([
+  const [checkins, memories, reports, profiles, products, wishes, places, productMysteries, orderMysteries] = await Promise.all([
     supabase.from("checkins").select("image_url"),
     supabase.from("memory_photos").select("image_url"),
+    supabase.from("couple_reports").select("image_url"),
     supabase.from("profiles").select("avatar_url"),
     supabase.from("products").select("image_url"),
     supabase.from("wishes").select("image_url"),
@@ -47,10 +52,12 @@ async function getReferencedPaths() {
   ]);
   const failed = [checkins, memories, profiles, products, wishes, places, productMysteries, orderMysteries].find((result) => result.error);
   if (failed?.error) throw failed.error;
+  if (reports.error && !isMissingReportSchemaError(reports.error)) throw reports.error;
   const references = new Set<string>();
   const add = (bucket: string, rows: Array<Record<string, unknown>> | null, key: string) => rows?.forEach((row) => { const value = row[key]; if (typeof value === "string" && value) references.add(`${bucket}/${value}`); });
   add("checkin-images", checkins.data, "image_url");
   add("life-images", memories.data, "image_url");
+  if (!reports.error) add("report-images", reports.data, "image_url");
   add("avatars", profiles.data, "avatar_url");
   add("product-images", products.data, "image_url");
   add("life-images", wishes.data, "image_url");
@@ -63,6 +70,7 @@ async function getReferencedPaths() {
 function thresholdFor(item: StorageObjectInfo) {
   if (item.bucket === "avatars") return 200 * 1024;
   if (item.bucket === "checkin-images") return 500 * 1024;
+  if (item.bucket === "report-images") return 500 * 1024;
   if (item.bucket === "product-images") return 500 * 1024;
   return 800 * 1024;
 }

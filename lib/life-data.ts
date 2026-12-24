@@ -15,11 +15,13 @@ import {
   upcomingEventMeta,
   pastEventMeta,
 } from "@/lib/life";
+import { isMissingReportSchemaError } from "@/lib/report-tags";
 import type {
   AchievementDefinition,
   Announcement,
   CalendarEvent,
   Checkin,
+  CoupleReport,
   DailyNote,
   MemoryCandidate,
   MemoryPhoto,
@@ -896,7 +898,7 @@ export async function getPlacesData() {
 export async function getRecentlyDeletedData() {
   const { profile } = await requireUser();
   const supabase = await createClient();
-  const [photosRes, placesRes] = await Promise.all([
+  const [photosRes, placesRes, reportsRes] = await Promise.all([
     supabase
       .from("memory_photos")
       .select("*")
@@ -909,9 +911,30 @@ export async function getRecentlyDeletedData() {
       .eq("created_by", profile.id)
       .not("deleted_at", "is", null)
       .order("deleted_at", { ascending: false }),
+    supabase
+      .from("couple_reports")
+      .select("*")
+      .eq("user_id", profile.id)
+      .not("deleted_at", "is", null)
+      .order("deleted_at", { ascending: false }),
   ]);
   const photos = await signedLifeImages((photosRes.data ?? []) as MemoryPhoto[]);
   const places = await signedLifeImages((placesRes.data ?? []) as Place[]);
+  const rawReports =
+    reportsRes.error && isMissingReportSchemaError(reportsRes.error)
+      ? []
+      : ((reportsRes.data ?? []) as CoupleReport[]);
+  let signedReports: Array<CoupleReport & { signed_url: string | null }> = [];
+  if (rawReports.length) {
+    const reportPaths = rawReports.map((item) => item.image_url);
+    const { data: reportSigned } = await supabase.storage
+      .from("report-images")
+      .createSignedUrls(reportPaths, 3600);
+    signedReports = rawReports.map((item, index) => ({
+      ...item,
+      signed_url: reportSigned?.[index]?.signedUrl ?? null,
+    }));
+  }
   return [
     ...photos.map((item) => ({
       id: item.id,
@@ -926,6 +949,14 @@ export async function getRecentlyDeletedData() {
       type: "place" as const,
       title: `${item.title} · ${item.place_name}`,
       originalDate: item.visit_date,
+      deletedAt: item.deleted_at!,
+      signedUrl: item.signed_url,
+    })),
+    ...signedReports.map((item) => ({
+      id: item.id,
+      type: "report" as const,
+      title: item.note || item.address || "情侣报备照片",
+      originalDate: item.report_date,
       deletedAt: item.deleted_at!,
       signedUrl: item.signed_url,
     })),

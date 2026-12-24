@@ -11,6 +11,7 @@ export const featureScenes = {
   daily: { pose: "rest", tone: "lavender" },
   wishes: { pose: "letter", tone: "rose" },
   places: { pose: "map", tone: "lavender" },
+  report: { pose: "snap", tone: "rose" },
   wallet: { pose: "treasure", tone: "honey" },
   achievements: { pose: "cheer", tone: "honey" },
   profile: { pose: "pillow", tone: "mint" },

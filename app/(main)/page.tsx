@@ -10,6 +10,7 @@ import {
   Target,
 } from "lucide-react";
 import { getHomePageData } from "@/lib/life-data";
+import { getLatestPartnerReport } from "@/lib/report-data";
 import { Card } from "@/components/ui/card";
 import { Coin } from "@/components/ui/coin";
 import { Flash } from "@/components/ui/flash";
@@ -26,6 +27,10 @@ export default async function HomePage({
     getHomePageData(),
     searchParams,
   ]);
+  const partnerReport = await getLatestPartnerReport(
+    life.partner?.id,
+    life.partner?.nickname,
+  );
   const balance = data.wallet?.available_balance ?? 0;
   const total = balance + (data.wallet?.frozen_balance ?? 0);
   const highlightedEvent =
@@ -65,7 +70,7 @@ export default async function HomePage({
         income={data.todayIncome} admin={isAdmin} partner={life.partner?.nickname}
         days={life.relationshipDays} relationship={life.relationship?.title}
         event={highlightedEvent} extra={extraNearEvents} otherToday={life.otherTodayEvents.length}
-        moodRecorded={Boolean(life.mood)} meals={todayMeals} />
+        moodRecorded={Boolean(life.mood)} meals={todayMeals} partnerReport={partnerReport} />
 
       {data.announcement && (
         <Card className="mt-4 flex items-start gap-3 border-amber-200 bg-amber-50/90 py-4">
