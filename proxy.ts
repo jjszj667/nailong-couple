@@ -2,11 +2,19 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { getSupabaseEnv, hasSupabaseEnv } from "@/lib/supabase/env";
 
+// EdgeOne middleware has no native WebSocket. Session refresh only uses HTTP.
+class NoRealtimeTransport {
+  constructor() {
+    throw new Error("Realtime is unavailable in the session proxy");
+  }
+}
+
 export async function proxy(request: NextRequest) {
   if (!hasSupabaseEnv()) return NextResponse.next();
   const { url, anonKey } = getSupabaseEnv();
   let response = NextResponse.next({ request });
   const supabase = createServerClient(url, anonKey, {
+    realtime: { transport: globalThis.WebSocket ?? (NoRealtimeTransport as unknown as typeof WebSocket) },
     cookies: {
       getAll: () => request.cookies.getAll(),
       setAll(cookies, headers) {
