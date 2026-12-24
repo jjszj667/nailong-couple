@@ -17,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { submitReportAction, type SubmitReportState } from "@/app/actions";
+import { BorderTrail } from "@/components/fx/border-trail";
 import { RewardFeedback } from "@/components/motion/reward-feedback";
 import { compressImage, formatImageBytes } from "@/lib/image-compression";
 import { REPORT_TAGS } from "@/lib/report-tags";
@@ -300,6 +301,7 @@ export function ReportComposer({
             aria-hidden="true"
             className="report-cta-ring pointer-events-none absolute -inset-1 rounded-full opacity-75"
           />
+          <BorderTrail size={72} duration={3.2} />
           <Camera className="relative z-10 size-5 transition-transform duration-300 group-hover:rotate-[-8deg] group-hover:scale-110" />
           <span className="relative z-10">立即拍照报备</span>
         </motion.button>

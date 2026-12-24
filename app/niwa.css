@@ -205,8 +205,11 @@ a:active .soft-card,.explore-tile:active { scale: .98; }.animated-number { font-
   .feedback-stage .reward-target { font-size: 13px; padding: 8px 12px; }
 }
 @media (prefers-reduced-motion:reduce) {
-  *,*::before,*::after { animation-duration: .01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
-  .ambient-orb,.home-hero,.feature-hero,.explore-tile { transform: none !important; translate: none !important; }
-  .is-revealed,.story-step,.story-scroll-visual .nailong-art,.reward-flight,.mood-character { animation: none !important; }.reward-flight { display: none; }
-  ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*) { animation-duration: .01ms !important; animation-delay: 0ms !important; }
+  html:not([data-motion="full"]) *,html:not([data-motion="full"]) *::before,html:not([data-motion="full"]) *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  html:not([data-motion="full"]) .ambient-orb,html:not([data-motion="full"]) .home-hero,html:not([data-motion="full"]) .feature-hero,html:not([data-motion="full"]) .explore-tile { transform: none !important; translate: none !important; }
+  html:not([data-motion="full"]) .is-revealed,html:not([data-motion="full"]) .story-step,html:not([data-motion="full"]) .story-scroll-visual .nailong-art,html:not([data-motion="full"]) .reward-flight,html:not([data-motion="full"]) .mood-character { animation: none !important; }
+  html:not([data-motion="full"]) .reward-flight { display: none; }
 }
+html[data-motion="lite"] .ambient-orb,html[data-motion="lite"] .home-hero,html[data-motion="lite"] .feature-hero,html[data-motion="lite"] .explore-tile { transform: none !important; translate: none !important; }
+html[data-motion="lite"] .is-revealed,html[data-motion="lite"] .story-step,html[data-motion="lite"] .story-scroll-visual .nailong-art,html[data-motion="lite"] .reward-flight,html[data-motion="lite"] .mood-character { animation: none !important; }
+html[data-motion="lite"] .reward-flight { display: none; }

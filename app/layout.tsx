@@ -9,7 +9,10 @@ import "./home-journeys.css";
 import "./glass.css";
 import "./lagoon.css";
 import "./interior.css";
+import "@/components/fx/fx.css";
 import { MotionEnvironment } from "@/components/motion/environment";
+import { MotionPreferenceProvider } from "@/components/fx/motion-preference";
+import { GlobalFx } from "@/components/fx/global-fx";
 
 const notoSans = Noto_Sans_SC({
   variable: "--font-noto-sans-sc",
@@ -29,10 +32,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="zh-CN" data-scroll-behavior="smooth" className={`${notoSans.variable} h-full antialiased`}>
       <body className="min-h-full">
-        <MotionEnvironment />
-        {children}
-        <ArrivalWave />
-        <GlassToaster gather={false} side="top" align="center" aria-label="小屋通知" title="小屋通知" labels={{ less: "收起", clear: "清空" }} maxVisible={2} />
+        <MotionPreferenceProvider>
+          <MotionEnvironment />
+          <GlobalFx />
+          {children}
+          <ArrivalWave />
+          <GlassToaster gather={false} side="top" align="center" aria-label="小屋通知" title="小屋通知" labels={{ less: "收起", clear: "清空" }} maxVisible={2} />
+        </MotionPreferenceProvider>
       </body>
     </html>
   );

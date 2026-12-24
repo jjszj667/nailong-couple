@@ -1,5 +1,6 @@
 import { CompanionAlbum } from "@/components/glass/companion-album";
 import { PlaybackSwitch } from "@/components/glass/playback";
+import { MotionLevelSwitch } from "@/components/fx/motion-preference";
 import { NailongCompanion } from "@/components/nailong-companion";
 import Link from "next/link";
 import {
@@ -175,6 +176,7 @@ export default async function ProfilePage({
             </div>
           </Card>
           <Card>
+            <MotionLevelSwitch />
             <PlaybackSwitch settings />
             <CompanionAlbum />
           </Card>

@@ -68,6 +68,8 @@
   .feature-caption { display: block; }
 }
 @media (prefers-reduced-motion:reduce) {
-  .nailong-art,.companion-accents > *,.page-motion,.birthday-art,.birthday-art-star,.birthday-art-heart,.mobile-nav a > svg,.mood-character img { animation: none !important; transform: none; }
-  .companion-ground { opacity: .5; }
+  html:not([data-motion="full"]) .nailong-art,html:not([data-motion="full"]) .companion-accents > *,html:not([data-motion="full"]) .page-motion,html:not([data-motion="full"]) .birthday-art,html:not([data-motion="full"]) .birthday-art-star,html:not([data-motion="full"]) .birthday-art-heart,html:not([data-motion="full"]) .mobile-nav a > svg,html:not([data-motion="full"]) .mood-character img { animation: none !important; transform: none; }
+  html:not([data-motion="full"]) .companion-ground { opacity: .5; }
 }
+html[data-motion="lite"] .nailong-art,html[data-motion="lite"] .companion-accents > *,html[data-motion="lite"] .page-motion,html[data-motion="lite"] .birthday-art,html[data-motion="lite"] .birthday-art-star,html[data-motion="lite"] .birthday-art-heart,html[data-motion="lite"] .mobile-nav a > svg,html[data-motion="lite"] .mood-character img { animation: none !important; transform: none; }
+html[data-motion="lite"] .companion-ground { opacity: .5; }

@@ -1,0 +1,159 @@
+/* 全站强动效与报备组件样式 */
+
+/* 按钮水波纹与果冻按下回弹 */
+[data-fx-ripple-host="true"] {
+  overflow: hidden;
+}
+
+.fx-ripple-wave {
+  position: absolute;
+  border-radius: 9999px;
+  pointer-events: none;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.7) 0%, rgba(255, 207, 64, 0.35) 55%, transparent 72%);
+  transform: scale(0);
+  opacity: 0.9;
+  animation: fx-ripple-expand 580ms cubic-bezier(0.22, 0.72, 0.25, 1) forwards;
+  z-index: 20;
+}
+
+@keyframes fx-ripple-expand {
+  0% {
+    transform: scale(0);
+    opacity: 0.85;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+html:not([data-motion="lite"]) button:active:not(:disabled),
+html:not([data-motion="lite"]) .btn:active:not(:disabled),
+html:not([data-motion="lite"]) [data-ripple]:active:not(:disabled) {
+  transform: scale(0.96);
+  transition: transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* 报备大按钮流光呼吸 */
+.report-cta-ring {
+  background: conic-gradient(from 0deg, #ffea8a, #ff9bb3, #b7a8e8, #ffcf40, #ffea8a);
+  filter: blur(10px);
+  animation: fx-spin-slow 5.5s linear infinite;
+}
+
+@keyframes fx-spin-slow {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* 移动端底栏中间报备按钮脉冲光环 */
+.report-nav-pulse {
+  border: 2px solid rgba(255, 180, 67, 0.75);
+  animation: fx-report-pulse 2.4s cubic-bezier(0.22, 0.68, 0.32, 1) infinite;
+}
+
+@keyframes fx-report-pulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.85;
+  }
+  70% {
+    transform: scale(1.38);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.38);
+    opacity: 0;
+  }
+}
+
+/* 思考小球加载器 */
+.fx-orb-shell {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fx-orb-core {
+  background: radial-gradient(circle at 30% 30%, #fff8d6 0%, #ffcf40 36%, #ff8fa3 70%, #a594f9 100%);
+  background-size: 200% 200%;
+  animation: fx-orb-morph 3.4s ease-in-out infinite, fx-orb-gradient 4.6s ease infinite;
+  box-shadow:
+    inset 0 2px 6px rgba(255, 255, 255, 0.85),
+    0 8px 26px rgba(255, 165, 89, 0.45);
+}
+
+.fx-orb-ring {
+  border: 2px solid transparent;
+  border-top-color: rgba(255, 207, 64, 0.85);
+  border-right-color: rgba(255, 143, 163, 0.65);
+  animation: fx-spin-slow 1.8s linear infinite;
+}
+
+@keyframes fx-orb-morph {
+  0%, 100% {
+    border-radius: 54% 46% 48% 52% / 50% 56% 44% 50%;
+    transform: scale(1);
+  }
+  33% {
+    border-radius: 44% 56% 52% 48% / 56% 44% 56% 44%;
+    transform: scale(1.07);
+  }
+  66% {
+    border-radius: 52% 48% 42% 58% / 44% 54% 46% 56%;
+    transform: scale(0.95);
+  }
+}
+
+@keyframes fx-orb-gradient {
+  0%, 100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+/* 成就解锁扫光 */
+.fx-achievement-sweep {
+  position: relative;
+  overflow: hidden;
+}
+
+.fx-achievement-sweep::after {
+  content: "";
+  position: absolute;
+  inset: -40% -60%;
+  pointer-events: none;
+  background: linear-gradient(110deg, transparent 36%, rgba(255, 255, 255, 0.72) 50%, transparent 64%);
+  transform: translateX(-110%);
+  animation: fx-sweep 4.6s ease-in-out infinite;
+}
+
+@keyframes fx-sweep {
+  0%, 62% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(110%);
+  }
+}
+
+/* 精简模式统一定制 */
+html[data-motion="lite"] *,
+html[data-motion="lite"] *::before,
+html[data-motion="lite"] *::after {
+  scroll-behavior: auto !important;
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+html[data-motion="lite"] .fx-ripple-wave,
+html[data-motion="lite"] .report-cta-ring,
+html[data-motion="lite"] .report-nav-pulse,
+html[data-motion="lite"] .fx-achievement-sweep::after {
+  display: none !important;
+}

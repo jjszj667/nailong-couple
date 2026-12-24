@@ -187,9 +187,10 @@ summary { min-height: 30px; padding-block: 5px; }
   .mood-stage { padding: 16px 5px; }.mood-character { width: 145px; height: 170px; }.mood-stage-copy { max-width: 150px; }.mood-current-label { font-size: 25px !important; }.mood-options { gap: 0; }.mood-option > span:not(.mood-icon) { font-size: 9px; }.mood-option { border-radius: 12px; }.mood-tag { padding: 7px 9px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  *,*::before,*::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
-  .nailong-art,.mood-character,.mood-character img,.page-motion,.is-revealed,.scene-spark { animation: none !important; }
+  html:not([data-motion="full"]) *,html:not([data-motion="full"]) *::before,html:not([data-motion="full"]) *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  html:not([data-motion="full"]) .nailong-art,html:not([data-motion="full"]) .mood-character,html:not([data-motion="full"]) .mood-character img,html:not([data-motion="full"]) .page-motion,html:not([data-motion="full"]) .is-revealed,html:not([data-motion="full"]) .scene-spark { animation: none !important; }
 }
+html[data-motion="lite"] .nailong-art,html[data-motion="lite"] .mood-character,html[data-motion="lite"] .mood-character img,html[data-motion="lite"] .page-motion,html[data-motion="lite"] .is-revealed,html[data-motion="lite"] .scene-spark { animation: none !important; }
 .day-companion { display: flex; gap: 14px; align-items: center; margin-bottom: 20px; padding: 10px 20px; border-radius: 20px; background: #eae8f3; font-size: 13px; color: var(--muted); }
 @media (min-width: 1024px) { .collection-layout > .soft-card:first-child { position: sticky; top: 92px; } }
 @media (max-width: 767px) { .collection-layout > .soft-card:first-child { order: 2; } }
@@ -253,4 +254,5 @@ dialog[open] { animation: dialog-in .3s var(--ease-out); } dialog::backdrop { ba
   .birthday-surprise:not(.birthday-compact) .birthday-companion { width: 190px; height: 190px; }
   .birthday-stars { right: 0; font-size: 18px; }
 }
-@media (prefers-reduced-motion: reduce) { .birthday-candle i { animation: none; } }
+@media (prefers-reduced-motion: reduce) { html:not([data-motion="full"]) .birthday-candle i { animation: none; } }
+html[data-motion="lite"] .birthday-candle i { animation: none; }

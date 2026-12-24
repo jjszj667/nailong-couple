@@ -57,4 +57,5 @@
   .explore-tile[data-journey="places"]:hover .explore-character { translate: 4px -2px; }
   .explore-character { transition: translate 180ms var(--motion-enter); }
 }
-@media (prefers-reduced-motion:reduce) { .journey-flight { display: none; } }
+@media (prefers-reduced-motion:reduce) { html:not([data-motion="full"]) .journey-flight { display: none; } }
+html[data-motion="lite"] .journey-flight { display: none; }

@@ -96,7 +96,8 @@
 }
 @keyframes jj-arrival { from { scale: .05; opacity: .9; } to { scale: 2.4; opacity: 0; } }
 @media (scripting: enabled) { .jj-fallback-notice { display: none; } }
-@media (prefers-reduced-motion: reduce) { .jj-arrival-wave { display: none; } }
+@media (prefers-reduced-motion: reduce) { html:not([data-motion="full"]) .jj-arrival-wave { display: none; } }
+html[data-motion="lite"] .jj-arrival-wave { display: none; }
 @media (max-width: 380px) {
   .jj-event-body { padding: 10px; }
   .jj-date-dialog { padding-inline: 12px; }
