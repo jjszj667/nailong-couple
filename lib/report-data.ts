@@ -1,6 +1,6 @@
 import "server-only";
 
-import { requireUser } from "@/lib/auth";
+import { requireUser, requireVerifiedAuth } from "@/lib/auth";
 import { addDays, dateInShanghai } from "@/lib/life";
 import { getCoupleContext, signStorageUrls } from "@/lib/couple-context";
 import { isMissingReportSchemaError } from "@/lib/report-tags";
@@ -147,17 +147,35 @@ export async function getReportsData({
 }
 
 export async function getLatestPartnerReport(): Promise<PartnerLatestReport | null> {
-  const { partner } = await getCoupleContext();
-  if (!partner) return null;
+  const user = await requireVerifiedAuth();
   const supabase = await createClient();
 
-  const { data, error } = await supabase
-    .from("couple_reports")
-    .select("*")
-    .eq("user_id", partner.id)
-    .is("deleted_at", null)
-    .order("created_at", { ascending: false })
-    .limit(1);
+  const [{ partner }, initialRes] = await Promise.all([
+    getCoupleContext(),
+    supabase
+      .from("couple_reports")
+      .select("*")
+      .neq("user_id", user.id)
+      .is("deleted_at", null)
+      .order("created_at", { ascending: false })
+      .limit(1),
+  ]);
+  if (!partner) return null;
+
+  let data = initialRes.data;
+  let error = initialRes.error;
+  const candidate = (data?.[0] ?? null) as CoupleReport | null;
+  if (!error && candidate && candidate.user_id !== partner.id) {
+    const fallbackRes = await supabase
+      .from("couple_reports")
+      .select("*")
+      .eq("user_id", partner.id)
+      .is("deleted_at", null)
+      .order("created_at", { ascending: false })
+      .limit(1);
+    data = fallbackRes.data;
+    error = fallbackRes.error;
+  }
 
   if (error) {
     if (isMissingReportSchemaError(error)) return null;

@@ -1,6 +1,10 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { getSupabaseEnv, hasSupabaseEnv } from "@/lib/supabase/env";
+import {
+  hasSupabaseAuthCookie,
+  verifySupabaseSessionClaims,
+} from "@/lib/supabase/jwks";
 
 // EdgeOne middleware has no native WebSocket. Session refresh only uses HTTP.
 class NoRealtimeTransport {
@@ -11,6 +15,9 @@ class NoRealtimeTransport {
 
 export async function proxy(request: NextRequest) {
   if (!hasSupabaseEnv()) return NextResponse.next();
+  if (!hasSupabaseAuthCookie(request.cookies.getAll())) {
+    return NextResponse.next();
+  }
   const { url, anonKey } = getSupabaseEnv();
   let response = NextResponse.next({ request });
   const supabase = createServerClient(url, anonKey, {
@@ -27,7 +34,7 @@ export async function proxy(request: NextRequest) {
       },
     },
   });
-  await supabase.auth.getUser();
+  await verifySupabaseSessionClaims(supabase, url);
   return response;
 }
 

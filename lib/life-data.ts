@@ -1,7 +1,7 @@
 import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
-import { requireAdmin, requireUser } from "@/lib/auth";
+import { requireAdmin, requireUser, requireVerifiedAuth } from "@/lib/auth";
 import { calculateStreak, getAdminPartnerCheckinData, getUserOverview } from "@/lib/data";
 import { getCoupleContext, signStorageUrls } from "@/lib/couple-context";
 import { signedReportImages } from "@/lib/report-data";
@@ -210,13 +210,14 @@ export async function getHomeLifeData() {
 }
 
 export async function getHomePageData() {
-  const { profile } = await requireUser();
+  await requireVerifiedAuth();
   const supabase = await createClient();
   const [{ data, error }, extrasResult] = await Promise.all([
     supabase.rpc("get_home_dashboard"),
     supabase.rpc("get_couple_home_extras"),
   ]);
   if (error || !data) {
+    const { profile } = await requireUser();
     const [overview, life, adminCheckinData] = await Promise.all([
       getUserOverview(),
       getHomeLifeData(),
@@ -247,6 +248,7 @@ export async function getHomePageData() {
   }
 
   const payload = data as HomeDashboardPayload;
+  const profile = payload.profile ?? (await requireUser()).profile;
   const extras = (extrasResult.data ?? {}) as CoupleHomeExtrasPayload;
   const today = dateInShanghai();
   const moods = payload.moods ?? [];
@@ -277,9 +279,6 @@ export async function getHomePageData() {
     extras.couple_moods ?? moods.filter((item) => item.mood_date === today);
   const coupleNotes =
     extras.couple_notes ?? (payload.daily_note ? [payload.daily_note] : []);
-  const coupleCheckins = await signedCheckins(
-    extras.couple_checkins ?? payload.checkins ?? [],
-  );
   const availableBalance = payload.wallet?.available_balance ?? 0;
   const goalProducts = [
     ...(extras.goal_products ?? payload.products ?? []),
@@ -294,21 +293,28 @@ export async function getHomePageData() {
     (item) => item.memory_date.slice(5) === today.slice(5),
   );
   const candidatePool = onThisDay.length ? onThisDay : allCandidates;
-  let selectedMemory = candidatePool.length
+  const selectedMemory = candidatePool.length
     ? candidatePool[stableIndex(`${profile.id}:${today}`, candidatePool.length)]
     : null;
-  if (selectedMemory?.kind === "photo" || selectedMemory?.kind === "place") {
-    const { data: activeMemory } = await supabase
-      .from(selectedMemory.kind === "photo" ? "memory_photos" : "places")
-      .select("id")
-      .eq("id", selectedMemory.id)
-      .is("deleted_at", null)
-      .maybeSingle();
-    if (!activeMemory) selectedMemory = null;
-  }
-  const [randomMemory] = selectedMemory
-    ? await signedLifeImages([selectedMemory])
-    : [null];
+  const needsActiveCheck =
+    selectedMemory?.kind === "photo" || selectedMemory?.kind === "place";
+  const [coupleCheckins, activeMemoryRes, signedSelectedMemories] =
+    await Promise.all([
+      signedCheckins(extras.couple_checkins ?? payload.checkins ?? []),
+      needsActiveCheck && selectedMemory
+        ? supabase
+            .from(selectedMemory.kind === "photo" ? "memory_photos" : "places")
+            .select("id")
+            .eq("id", selectedMemory.id)
+            .is("deleted_at", null)
+            .maybeSingle()
+        : Promise.resolve({ data: { id: "ok" } }),
+      selectedMemory ? signedLifeImages([selectedMemory]) : Promise.resolve([null]),
+    ]);
+  const randomMemory =
+    needsActiveCheck && !activeMemoryRes.data
+      ? null
+      : (signedSelectedMemories[0] ?? null);
   const eventPriority = (item: (typeof allUpcomingEvents)[number]) => {
     const title = item.event.title.toLowerCase();
     if (item.event.event_type === "anniversary" && /(在一起|恋爱)/.test(title))
@@ -423,42 +429,73 @@ export async function getCalendarData(
     selectedDate && /^\d{4}-\d{2}-\d{2}$/.test(selectedDate)
       ? selectedDate
       : null;
-  const [moodsRes, notesRes, checkinsRes, eventsRes, recentMoodsRes] =
-    await Promise.all([
-      supabase
-        .from("moods")
-        .select("*")
-        .in("user_id", memberIds)
-        .gte("mood_date", bounds.start)
-        .lte("mood_date", bounds.end)
-        .order("mood_date"),
-      supabase
-        .from("daily_notes")
-        .select("*")
-        .in("user_id", memberIds)
-        .gte("note_date", bounds.start)
-        .lte("note_date", bounds.end)
-        .order("note_date"),
-      supabase
-        .from("checkins")
-        .select("*")
-        .in("user_id", memberIds)
-        .gte("checkin_date", bounds.start)
-        .lte("checkin_date", bounds.end)
-        .order("checkin_date"),
-      supabase
-        .from("calendar_events")
-        .select("*")
-        .order("event_date")
-        .limit(500),
-      supabase
-        .from("moods")
-        .select("*")
-        .eq("user_id", profile.id)
-        .gte("mood_date", trendStart)
-        .lte("mood_date", today)
-        .order("mood_date"),
-    ]);
+  const dayStart = date ? new Date(`${date}T00:00:00+08:00`).toISOString() : null;
+  const dayEnd = date
+    ? new Date(
+        new Date(`${date}T00:00:00+08:00`).getTime() + 86_400_000,
+      ).toISOString()
+    : null;
+  const [
+    moodsRes,
+    notesRes,
+    checkinsRes,
+    eventsRes,
+    recentMoodsRes,
+    dayTransactionsRes,
+    dayOrdersRes,
+  ] = await Promise.all([
+    supabase
+      .from("moods")
+      .select("*")
+      .in("user_id", memberIds)
+      .gte("mood_date", bounds.start)
+      .lte("mood_date", bounds.end)
+      .order("mood_date"),
+    supabase
+      .from("daily_notes")
+      .select("*")
+      .in("user_id", memberIds)
+      .gte("note_date", bounds.start)
+      .lte("note_date", bounds.end)
+      .order("note_date"),
+    supabase
+      .from("checkins")
+      .select("*")
+      .in("user_id", memberIds)
+      .gte("checkin_date", bounds.start)
+      .lte("checkin_date", bounds.end)
+      .order("checkin_date"),
+    supabase
+      .from("calendar_events")
+      .select("*")
+      .order("event_date")
+      .limit(500),
+    supabase
+      .from("moods")
+      .select("*")
+      .eq("user_id", profile.id)
+      .gte("mood_date", trendStart)
+      .lte("mood_date", today)
+      .order("mood_date"),
+    dayStart && dayEnd
+      ? supabase
+          .from("wallet_transactions")
+          .select("*")
+          .eq("user_id", profile.id)
+          .gte("created_at", dayStart)
+          .lt("created_at", dayEnd)
+          .order("created_at")
+      : Promise.resolve({ data: [] as WalletTransaction[] }),
+    dayStart && dayEnd
+      ? supabase
+          .from("orders")
+          .select("*")
+          .eq("user_id", profile.id)
+          .gte("created_at", dayStart)
+          .lt("created_at", dayEnd)
+          .order("created_at")
+      : Promise.resolve({ data: [] as Order[] }),
+  ]);
   const moods = (moodsRes.data ?? []) as Mood[];
   const notes = (notesRes.data ?? []) as DailyNote[];
   const checkins = (checkinsRes.data ?? []) as Checkin[];
@@ -469,28 +506,8 @@ export async function getCalendarData(
   let dayMood: Mood | null = null;
   let dayNote: DailyNote | null = null;
   if (date) {
-    const start = new Date(`${date}T00:00:00+08:00`).toISOString();
-    const end = new Date(
-      new Date(`${date}T00:00:00+08:00`).getTime() + 86_400_000,
-    ).toISOString();
-    const [transactionsRes, ordersRes] = await Promise.all([
-      supabase
-        .from("wallet_transactions")
-        .select("*")
-        .eq("user_id", profile.id)
-        .gte("created_at", start)
-        .lt("created_at", end)
-        .order("created_at"),
-      supabase
-        .from("orders")
-        .select("*")
-        .eq("user_id", profile.id)
-        .gte("created_at", start)
-        .lt("created_at", end)
-        .order("created_at"),
-    ]);
-    dayTransactions = (transactionsRes.data ?? []) as WalletTransaction[];
-    dayOrders = (ordersRes.data ?? []) as Order[];
+    dayTransactions = (dayTransactionsRes.data ?? []) as WalletTransaction[];
+    dayOrders = (dayOrdersRes.data ?? []) as Order[];
     dayCheckins = await signedCheckins(
       checkins.filter((item) => item.checkin_date === date),
     );

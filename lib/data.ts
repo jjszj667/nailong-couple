@@ -3,7 +3,8 @@ import "server-only";
 import { currentRelease, siteRelease, withSiteRelease } from "@/lib/site-release";
 
 import { createClient } from "@/lib/supabase/server";
-import { requireAdmin, requireUser } from "@/lib/auth";
+import { requireAdmin, requireUser, requireVerifiedAuth } from "@/lib/auth";
+import { needsCheckinSettlement } from "@/lib/checkin-rules";
 import { dateInShanghai, resolvePartnerProfile } from "@/lib/life";
 import { getCoupleContext, signStorageUrls } from "@/lib/couple-context";
 import { getPublicImageUrl } from "@/lib/utils";
@@ -185,8 +186,14 @@ export async function getUserOverview(session = settleOverview()) {
 }
 
 export async function getCheckinPageData() {
-  const session = settleOverview();
-  const { profile, supabase } = await session;
+  const { profile } = await requireUser();
+  const supabase = await createClient();
+  const today = dateInShanghai();
+  const todayStartUtc = new Date(`${today}T00:00:00+08:00`).toISOString();
+  const tomorrowStartUtc = new Date(
+    new Date(`${today}T00:00:00+08:00`).getTime() + 86_400_000,
+  ).toISOString();
+  const session = Promise.resolve({ profile, supabase });
   const [overview, settingsRes, daysRes, stateRes] = await Promise.all([
     getUserOverview(session),
     supabase.from("system_settings").select("*")
@@ -197,9 +204,61 @@ export async function getCheckinPageData() {
       .eq("user_id", profile.id).maybeSingle(),
   ]);
   if (daysRes.error || stateRes.error) throw new Error("无法读取签到结算记录。请稍后重试。");
-  return { ...overview, settings: (settingsRes.data ?? []) as SystemSetting[],
-    dailyResults: (daysRes.data ?? []) as CheckinDailyResult[],
-    settlementState: stateRes.data as CheckinSettlementState | null };
+
+  let wallet = overview.wallet;
+  let transactions = overview.transactions;
+  let todayIncome = overview.todayIncome;
+  let dailyResults = (daysRes.data ?? []) as CheckinDailyResult[];
+  let settlementState = stateRes.data as CheckinSettlementState | null;
+
+  if (profile.role !== "admin" && needsCheckinSettlement(settlementState?.next_date)) {
+    const settlement = await supabase.rpc("settle_my_checkin_days");
+    if (settlement.error) throw new Error(`签到结算失败：${settlement.error.message}`);
+    const settledCount = Number(settlement.data ?? 0);
+    if (settledCount > 0 || !settlementState) {
+      const [
+        walletRes,
+        transactionsRes,
+        todayTransactionsRes,
+        nextDaysRes,
+        nextStateRes,
+      ] = await Promise.all([
+        supabase.from("wallet_balances").select("*").eq("user_id", profile.id).single(),
+        supabase.from("wallet_transactions").select("*")
+          .eq("user_id", profile.id).order("created_at", { ascending: false }).limit(5),
+        supabase.from("wallet_transactions").select("*")
+          .eq("user_id", profile.id)
+          .gte("created_at", todayStartUtc)
+          .lt("created_at", tomorrowStartUtc)
+          .order("created_at", { ascending: false })
+          .limit(50),
+        supabase.from("checkin_daily_results").select("*")
+          .eq("user_id", profile.id).order("checkin_date", { ascending: false }).limit(30),
+        supabase.from("checkin_settlement_state").select("*")
+          .eq("user_id", profile.id).maybeSingle(),
+      ]);
+      if (nextDaysRes.error || nextStateRes.error) {
+        throw new Error("无法读取签到结算记录。请稍后重试。");
+      }
+      wallet = walletRes.data as WalletBalance | null;
+      transactions = (transactionsRes.data ?? []) as WalletTransaction[];
+      todayIncome = ((todayTransactionsRes.data ?? []) as WalletTransaction[])
+        .filter((item) => item.direction === "income")
+        .reduce((sum, item) => sum + item.amount, 0);
+      dailyResults = (nextDaysRes.data ?? []) as CheckinDailyResult[];
+      settlementState = nextStateRes.data as CheckinSettlementState | null;
+    }
+  }
+
+  return {
+    ...overview,
+    wallet,
+    transactions,
+    todayIncome,
+    settings: (settingsRes.data ?? []) as SystemSetting[],
+    dailyResults,
+    settlementState,
+  };
 }
 
 export async function getAdminPartnerCheckinData() {
@@ -366,16 +425,21 @@ export async function getWalletData() {
 }
 
 export async function getLatestUnreadRelease() {
-  const { profile } = await requireUser();
+  const user = await requireVerifiedAuth();
   const supabase = await createClient();
-  const { data: release, error } = await supabase.from("release_announcements")
-    .select("*").eq("status", "published").lte("published_at", new Date().toISOString())
-    .order("published_at", { ascending: false }).limit(1).maybeSingle();
-  if (error || !release) return siteRelease;
-  const { data: receipt, error: readError } = await supabase.from("release_announcement_reads")
-    .select("read_at").eq("user_id", profile.id).eq("announcement_id", release.id).maybeSingle();
-  if (readError) return null;
-  return currentRelease(release as ReleaseAnnouncement, Boolean(receipt));
+  const [releaseRes, readsRes] = await Promise.all([
+    supabase.from("release_announcements")
+      .select("*").eq("status", "published").lte("published_at", new Date().toISOString())
+      .order("published_at", { ascending: false }).limit(1).maybeSingle(),
+    supabase.from("release_announcement_reads")
+      .select("announcement_id").eq("user_id", user.id),
+  ]);
+  if (releaseRes.error || !releaseRes.data) return siteRelease;
+  if (readsRes.error) return null;
+  const isRead = (readsRes.data ?? []).some(
+    (item) => item.announcement_id === releaseRes.data.id,
+  );
+  return currentRelease(releaseRes.data as ReleaseAnnouncement, isRead);
 }
 
 export async function getPublishedReleases() {

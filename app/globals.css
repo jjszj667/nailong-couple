@@ -84,7 +84,7 @@ textarea.field { line-height: 1.8; }
 .scene-spark-one { right: 0; top: 25px; }.scene-spark-two { left: 0; bottom: 35px; font-size: 20px; animation-delay: .3s; }
 .shop-balance { display: inline-block; margin-top: 6px; padding: 12px 20px; }
 .nailong-figure { position: relative; display: block; flex-shrink: 0; aspect-ratio: 1; border: 0; padding: 0; background: transparent; }
-.nailong-art { display: block; width: 100%; height: 100%; background-image: url('/nailong/companion-atlas.png'); background-size: 200% 200%; background-repeat: no-repeat; transform-origin: 50% 85%; }
+.nailong-art { display: block; width: 100%; height: 100%; background-image: url('/nailong/companion-atlas.webp'); background-size: 200% 200%; background-repeat: no-repeat; transform-origin: 50% 85%; }
 .nailong-wave { background-position: 0 0; animation: character-greet 2.5s ease-in-out 2; }
 .nailong-love { background-position: 100% 0; animation: character-cuddle 3s ease-in-out 2; }
 .nailong-meal { background-position: 0 100%; animation: character-bob 2.8s ease-in-out 2; }

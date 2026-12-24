@@ -1,20 +1,26 @@
 import "server-only";
 
 import { cache } from "react";
-import { requireUser } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { requireVerifiedAuth } from "@/lib/auth";
 import { resolvePartnerProfile } from "@/lib/life";
 import { createClient } from "@/lib/supabase/server";
 import type { Profile, RelationshipSettings } from "@/types/database";
 
 export const getCoupleContext = cache(async () => {
-  const { profile } = await requireUser();
+  const user = await requireVerifiedAuth();
   const supabase = await createClient();
   const [settingsRes, profilesRes] = await Promise.all([
     supabase.from("relationship_settings").select("*").eq("id", true).maybeSingle(),
-    supabase.from("profiles").select("*").order("created_at"),
+    supabase
+      .from("profiles")
+      .select("id,nickname,avatar_url,role,created_at,updated_at")
+      .order("created_at"),
   ]);
   const relationship = settingsRes.data as RelationshipSettings | null;
   const profiles = (profilesRes.data ?? []) as Profile[];
+  const profile = profiles.find((item) => item.id === user.id);
+  if (!profile) redirect("/login");
   const partner = resolvePartnerProfile(profile, profiles, relationship);
   return { profile, relationship, profiles, partner };
 });
