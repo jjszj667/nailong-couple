@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useRef } from "react";
 import {
-  type LucideIcon, BookHeart, Camera, Coins, Heart, LayoutGrid, MapPin, NotebookPen, MessageCircleHeart,
+  type LucideIcon, BookHeart, CalendarHeart, Camera, Coins, Heart, LayoutGrid, MapPin, NotebookPen, MessageCircleHeart,
   ReceiptText, ShieldCheck, Sparkles, Trophy, X,
 } from "lucide-react";
 import { AnimatedDialog, closeAnimatedDialog } from "@/components/ui/animated-dialog";
@@ -21,6 +21,7 @@ export function FeatureDock({ admin, today }: { admin: boolean; today: string })
   const dialog = useRef<HTMLDialogElement>(null);
   const groups: { title: string; items: readonly (readonly [string, string, LucideIcon])[] }[] = [
     { title: "记录", items: [
+      ["/calendar", "我们的日历", CalendarHeart],
       ["/#mood", "今日心情", Heart],
       ["/#daily-note", "今日一句", MessageCircleHeart],
       [`/daily/${today}`, "奶龙日报", NotebookPen],

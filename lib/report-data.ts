@@ -1,14 +1,14 @@
 import "server-only";
 
 import { requireUser } from "@/lib/auth";
-import { addDays, dateInShanghai, resolvePartnerProfile } from "@/lib/life";
+import { addDays, dateInShanghai } from "@/lib/life";
+import { getCoupleContext, signStorageUrls } from "@/lib/couple-context";
 import { isMissingReportSchemaError } from "@/lib/report-tags";
 import { createClient } from "@/lib/supabase/server";
 import { getPublicImageUrl } from "@/lib/utils";
 import type {
   CoupleReport,
   Profile,
-  RelationshipSettings,
 } from "@/types/database";
 
 export type ReportFeedItem = CoupleReport & {
@@ -46,15 +46,7 @@ export type PartnerLatestReport = {
 export async function signedReportImages<T extends { image_url: string }>(
   items: T[],
 ): Promise<Array<T & { signed_url: string | null }>> {
-  if (!items.length) return [];
-  const supabase = await createClient();
-  const paths = items.map((item) => item.image_url);
-  const { data } = await supabase.storage
-    .from("report-images")
-    .createSignedUrls(paths, 3600);
-  const urls = new Map(
-    paths.map((path, index) => [path, data?.[index]?.signedUrl ?? null]),
-  );
+  const urls = await signStorageUrls("report-images", items.map((item) => item.image_url));
   return items.map((item) => ({
     ...item,
     signed_url: urls.get(item.image_url) ?? null,
@@ -69,7 +61,7 @@ export async function getReportsData({
   const today = dateInShanghai();
   const since = addDays(today, -(Math.max(1, days) - 1));
 
-  const [reportsRes, todayRewardRes, relationshipRes, profilesRes] =
+  const [reportsRes, todayRewardRes, { profiles, partner }] =
     await Promise.all([
       supabase
         .from("couple_reports")
@@ -84,17 +76,8 @@ export async function getReportsData({
         .gt("reward", 0)
         .eq("user_id", profile.id)
         .eq("report_date", today),
-      supabase
-        .from("relationship_settings")
-        .select("*")
-        .eq("id", true)
-        .maybeSingle(),
-      supabase.from("profiles").select("*").order("created_at"),
+      getCoupleContext(),
     ]);
-
-  const relationship = relationshipRes.data as RelationshipSettings | null;
-  const profiles = (profilesRes.data ?? []) as Profile[];
-  const partner = resolvePartnerProfile(profile, profiles, relationship);
 
   if (
     isMissingReportSchemaError(reportsRes.error) ||
@@ -163,27 +146,19 @@ export async function getReportsData({
   };
 }
 
-export async function getLatestPartnerReport(
-  partnerId?: string | null,
-  partnerName?: string | null,
-): Promise<PartnerLatestReport | null> {
-  const { profile } = await requireUser();
+export async function getLatestPartnerReport(): Promise<PartnerLatestReport | null> {
+  const { partner } = await getCoupleContext();
+  if (!partner) return null;
   const supabase = await createClient();
 
-  let query = supabase
+  const { data, error } = await supabase
     .from("couple_reports")
     .select("*")
+    .eq("user_id", partner.id)
     .is("deleted_at", null)
     .order("created_at", { ascending: false })
     .limit(1);
 
-  if (partnerId) {
-    query = query.eq("user_id", partnerId);
-  } else {
-    query = query.neq("user_id", profile.id);
-  }
-
-  const { data, error } = await query;
   if (error) {
     if (isMissingReportSchemaError(error)) return null;
     return null;
@@ -200,6 +175,6 @@ export async function getLatestPartnerReport(
     note: latest.note,
     created_at: latest.created_at,
     signed_url: signed?.signed_url ?? null,
-    author_name: partnerName ?? "TA",
+    author_name: partner.nickname ?? "TA",
   };
 }

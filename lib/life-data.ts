@@ -2,7 +2,9 @@ import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
 import { requireAdmin, requireUser } from "@/lib/auth";
-import { getAdminPartnerCheckinData, getUserOverview } from "@/lib/data";
+import { calculateStreak, getAdminPartnerCheckinData, getUserOverview } from "@/lib/data";
+import { getCoupleContext, signStorageUrls } from "@/lib/couple-context";
+import { signedReportImages } from "@/lib/report-data";
 import {
   addDays,
   dateInShanghai,
@@ -78,21 +80,7 @@ function stableIndex(seed: string, length: number) {
 async function signedLifeImages<T extends { image_url: string | null }>(
   items: T[],
 ) {
-  const paths = items
-    .map((item) => item.image_url)
-    .filter((path): path is string => Boolean(path));
-  if (!paths.length)
-    return items.map((item) => ({
-      ...item,
-      signed_url: null as string | null,
-    }));
-  const supabase = await createClient();
-  const { data } = await supabase.storage
-    .from("life-images")
-    .createSignedUrls(paths, 3600);
-  const urls = new Map(
-    paths.map((path, index) => [path, data?.[index]?.signedUrl ?? null]),
-  );
+  const urls = await signStorageUrls("life-images", items.map((item) => item.image_url));
   return items.map((item) => ({
     ...item,
     signed_url: item.image_url ? (urls.get(item.image_url) ?? null) : null,
@@ -102,35 +90,18 @@ async function signedLifeImages<T extends { image_url: string | null }>(
 async function signedCheckins(
   items: Checkin[],
 ): Promise<Array<Checkin & { signed_url: string | null }>> {
-  if (!items.length) return [];
-  const supabase = await createClient();
-  const { data } = await supabase.storage
-    .from("checkin-images")
-    .createSignedUrls(
-      items.map((item) => item.image_url),
-      3600,
-    );
-  return items.map((item, index) => ({
+  const urls = await signStorageUrls("checkin-images", items.map((item) => item.image_url));
+  return items.map((item) => ({
     ...item,
-    signed_url: data?.[index]?.signedUrl ?? null,
+    signed_url: urls.get(item.image_url) ?? null,
   }));
 }
 
 export async function getRelationshipData() {
-  await requireUser();
-  const supabase = await createClient();
-  const [settingsRes, profilesRes] = await Promise.all([
-    supabase
-      .from("relationship_settings")
-      .select("*")
-      .eq("id", true)
-      .maybeSingle(),
-    supabase.from("profiles").select("*").order("created_at"),
-  ]);
-  const settings = settingsRes.data as RelationshipSettings | null;
+  const { relationship: settings, profiles } = await getCoupleContext();
   return {
     settings,
-    profiles: (profilesRes.data ?? []) as Profile[],
+    profiles,
     days: relationshipDays(settings?.start_date ?? null),
   };
 }
@@ -143,11 +114,10 @@ export async function getHomeLifeData() {
   const [
     moodsRes,
     noteRes,
-    relationshipRes,
+    { relationship, profiles, partner },
     eventsRes,
     wishesRes,
     recentEventsRes,
-    profilesRes,
   ] = await Promise.all([
     supabase
       .from("moods")
@@ -162,11 +132,7 @@ export async function getHomeLifeData() {
       .eq("user_id", profile.id)
       .eq("note_date", today)
       .maybeSingle(),
-    supabase
-      .from("relationship_settings")
-      .select("*")
-      .eq("id", true)
-      .maybeSingle(),
+    getCoupleContext(),
     supabase.from("calendar_events").select("*").order("event_date").limit(500),
     supabase
       .from("wishes")
@@ -180,7 +146,6 @@ export async function getHomeLifeData() {
       .select("*")
       .order("created_at", { ascending: false })
       .limit(5),
-    supabase.from("profiles").select("*").order("created_at"),
   ]);
   const recentMoods = (moodsRes.data ?? []) as Mood[];
   const mood = recentMoods.find((item) => item.mood_date === today) ?? null;
@@ -206,9 +171,6 @@ export async function getHomeLifeData() {
       Boolean(item),
     )
     .sort((a, b) => b.occurrence.localeCompare(a.occurrence))[0] ?? null;
-  const relationship = relationshipRes.data as RelationshipSettings | null;
-  const profiles = (profilesRes.data ?? []) as Profile[];
-  const partner = resolvePartnerProfile(profile, profiles, relationship);
   const nearEvents = allUpcomingEvents.filter((item) =>
     Boolean(item.reminderLevel),
   );
@@ -335,14 +297,14 @@ export async function getHomePageData() {
   let selectedMemory = candidatePool.length
     ? candidatePool[stableIndex(`${profile.id}:${today}`, candidatePool.length)]
     : null;
-  if (selectedMemory?.kind === "photo") {
-    const { data: activePhoto } = await supabase
-      .from("memory_photos")
+  if (selectedMemory?.kind === "photo" || selectedMemory?.kind === "place") {
+    const { data: activeMemory } = await supabase
+      .from(selectedMemory.kind === "photo" ? "memory_photos" : "places")
       .select("id")
       .eq("id", selectedMemory.id)
       .is("deleted_at", null)
       .maybeSingle();
-    if (!activePhoto) selectedMemory = null;
+    if (!activeMemory) selectedMemory = null;
   }
   const [randomMemory] = selectedMemory
     ? await signedLifeImages([selectedMemory])
@@ -449,22 +411,11 @@ export async function getCalendarData(
   monthInput?: string,
   selectedDate?: string,
 ) {
-  const { profile } = await requireUser();
+  const { profile, profiles, partner } = await getCoupleContext();
   const supabase = await createClient();
   const bounds = monthBounds(monthInput ?? dateInShanghai().slice(0, 7));
   const today = dateInShanghai();
   const trendStart = addDays(today, -6);
-  const [relationshipRes, profilesRes] = await Promise.all([
-    supabase
-      .from("relationship_settings")
-      .select("*")
-      .eq("id", true)
-      .maybeSingle(),
-    supabase.from("profiles").select("*").order("created_at"),
-  ]);
-  const relationship = relationshipRes.data as RelationshipSettings | null;
-  const profiles = (profilesRes.data ?? []) as Profile[];
-  const partner = resolvePartnerProfile(profile, profiles, relationship);
   const memberIds = [profile.id, partner?.id].filter((value): value is string =>
     Boolean(value),
   );
@@ -584,22 +535,11 @@ export async function getCalendarData(
 }
 
 export async function getDayDetail(dateInput: string) {
-  const { profile } = await requireUser();
+  const { profile, profiles, partner } = await getCoupleContext();
   const date = /^\d{4}-\d{2}-\d{2}$/.test(dateInput)
     ? dateInput
     : dateInShanghai();
   const supabase = await createClient();
-  const [relationshipRes, profilesRes] = await Promise.all([
-    supabase
-      .from("relationship_settings")
-      .select("*")
-      .eq("id", true)
-      .maybeSingle(),
-    supabase.from("profiles").select("*").order("created_at"),
-  ]);
-  const relationship = relationshipRes.data as RelationshipSettings | null;
-  const profiles = (profilesRes.data ?? []) as Profile[];
-  const partner = resolvePartnerProfile(profile, profiles, relationship);
   const memberIds = [profile.id, partner?.id].filter((value): value is string =>
     Boolean(value),
   );
@@ -670,10 +610,11 @@ export async function getDayDetail(dateInput: string) {
       .is("deleted_at", null)
       .eq("visit_date", date),
   ]);
-  const checkins = await signedCheckins((checkinsRes.data ?? []) as Checkin[]);
-  const photos = await signedLifeImages(
-    (photosRes.data ?? []) as MemoryPhoto[],
-  );
+  const [checkins, photos, places] = await Promise.all([
+    signedCheckins((checkinsRes.data ?? []) as Checkin[]),
+    signedLifeImages((photosRes.data ?? []) as MemoryPhoto[]),
+    signedLifeImages((placesRes.data ?? []) as Place[]),
+  ]);
   const events = ((eventsRes.data ?? []) as CalendarEvent[]).filter((event) =>
     event.repeat_type === "yearly"
       ? eventOccurrenceInYear(event, Number(date.slice(0, 4))) === date
@@ -694,21 +635,16 @@ export async function getDayDetail(dateInput: string) {
     transactions: (transactionsRes.data ?? []) as WalletTransaction[],
     orders: (ordersRes.data ?? []) as Order[],
     wishes: (wishesRes.data ?? []) as Wish[],
-    places: await signedLifeImages((placesRes.data ?? []) as Place[]),
+    places,
   };
 }
 
 export async function getStoryData() {
   const { profile } = await requireUser();
   const supabase = await createClient();
-  const [relationshipRes, profilesRes, eventsRes, photosRes] =
+  const [{ relationship, partner }, eventsRes, photosRes] =
     await Promise.all([
-      supabase
-        .from("relationship_settings")
-        .select("*")
-        .eq("id", true)
-        .maybeSingle(),
-      supabase.from("profiles").select("*").order("created_at"),
+      getCoupleContext(),
       supabase
         .from("calendar_events")
         .select("*")
@@ -716,9 +652,6 @@ export async function getStoryData() {
         .order("event_date"),
       supabase.from("memory_photos").select("*").is("deleted_at", null).order("photo_date").limit(300),
     ]);
-  const relationship = relationshipRes.data as RelationshipSettings | null;
-  const profiles = (profilesRes.data ?? []) as Profile[];
-  const partner = resolvePartnerProfile(profile, profiles, relationship);
   const memberIds = new Set([profile.id, partner?.id].filter(Boolean));
   const photos = await signedLifeImages(
     ((photosRes.data ?? []) as MemoryPhoto[]).filter((photo) =>
@@ -842,27 +775,7 @@ export async function getAchievementsData(userId?: string) {
     Checkin,
     "checkin_date" | "type" | "checkin_kind"
   >[];
-  const completeDates = new Set<string>();
-  for (const item of checkins) {
-    if (item.checkin_kind === "makeup") continue;
-    if (
-      checkins.some(
-        (other) =>
-          other.checkin_date === item.checkin_date &&
-          other.type !== item.type &&
-          other.checkin_kind !== "makeup",
-      )
-    )
-      completeDates.add(item.checkin_date);
-  }
-  let streak = 0;
-  let cursor = dateInShanghai();
-  while (completeDates.has(cursor)) {
-    streak += 1;
-    const value = new Date(`${cursor}T12:00:00+08:00`);
-    value.setUTCDate(value.getUTCDate() - 1);
-    cursor = value.toISOString().slice(0, 10);
-  }
+  const streak = calculateStreak(checkins, dateInShanghai());
   const income = (
     (transactionsRes.data ?? []) as Pick<
       WalletTransaction,
@@ -918,23 +831,15 @@ export async function getRecentlyDeletedData() {
       .not("deleted_at", "is", null)
       .order("deleted_at", { ascending: false }),
   ]);
-  const photos = await signedLifeImages((photosRes.data ?? []) as MemoryPhoto[]);
-  const places = await signedLifeImages((placesRes.data ?? []) as Place[]);
   const rawReports =
     reportsRes.error && isMissingReportSchemaError(reportsRes.error)
       ? []
       : ((reportsRes.data ?? []) as CoupleReport[]);
-  let signedReports: Array<CoupleReport & { signed_url: string | null }> = [];
-  if (rawReports.length) {
-    const reportPaths = rawReports.map((item) => item.image_url);
-    const { data: reportSigned } = await supabase.storage
-      .from("report-images")
-      .createSignedUrls(reportPaths, 3600);
-    signedReports = rawReports.map((item, index) => ({
-      ...item,
-      signed_url: reportSigned?.[index]?.signedUrl ?? null,
-    }));
-  }
+  const [photos, places, signedReports] = await Promise.all([
+    signedLifeImages((photosRes.data ?? []) as MemoryPhoto[]),
+    signedLifeImages((placesRes.data ?? []) as Place[]),
+    signedReportImages(rawReports),
+  ]);
   return [
     ...photos.map((item) => ({
       id: item.id,
@@ -1080,19 +985,14 @@ export async function getDailyReport(date: string) {
 export async function getProfileLifeData() {
   const { profile } = await requireUser();
   const supabase = await createClient();
-  const [relationshipRes, walletRes] = await Promise.all([
-    supabase
-      .from("relationship_settings")
-      .select("*")
-      .eq("id", true)
-      .maybeSingle(),
+  const [{ relationship }, walletRes] = await Promise.all([
+    getCoupleContext(),
     supabase
       .from("wallet_balances")
       .select("*")
       .eq("user_id", profile.id)
       .maybeSingle(),
   ]);
-  const relationship = relationshipRes.data as RelationshipSettings | null;
   return {
     relationship,
     relationshipDays: relationshipDays(relationship?.start_date ?? null),

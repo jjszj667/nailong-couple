@@ -23,14 +23,11 @@ export default async function HomePage({
 }: {
   searchParams: Promise<{ ok?: string; error?: string }>;
 }) {
-  const [{ overview: data, life }, flash] = await Promise.all([
+  const [{ overview: data, life }, partnerReport, flash] = await Promise.all([
     getHomePageData(),
+    getLatestPartnerReport(),
     searchParams,
   ]);
-  const partnerReport = await getLatestPartnerReport(
-    life.partner?.id,
-    life.partner?.nickname,
-  );
   const balance = data.wallet?.available_balance ?? 0;
   const total = balance + (data.wallet?.frozen_balance ?? 0);
   const highlightedEvent =

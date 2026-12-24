@@ -17,7 +17,7 @@ type AMapGlobal = {
 
 declare global {
   interface Window {
-    _AMapSecurityConfig?: { securityJsCode: string };
+    _AMapSecurityConfig?: { serviceHost: string } | { securityJsCode: string };
     AMap?: AMapGlobal;
   }
 }
@@ -33,9 +33,9 @@ function loadAmapScript(key: string, securityCode?: string): Promise<AMapGlobal>
   }
   if (!amapLoaderPromise) {
     amapLoaderPromise = new Promise<AMapGlobal>((resolve, reject) => {
-      if (securityCode) {
-        window._AMapSecurityConfig = { securityJsCode: securityCode };
-      }
+      window._AMapSecurityConfig = securityCode
+        ? { securityJsCode: securityCode }
+        : { serviceHost: window.location.origin + "/api/amap" };
       const script = document.createElement("script");
       script.src = `https://webapi.amap.com/maps?v=2.0&key=${encodeURIComponent(key)}`;
       script.async = true;
@@ -73,7 +73,7 @@ export function ReportMapInner({
 
   useEffect(() => {
     const key = process.env.NEXT_PUBLIC_AMAP_KEY?.trim();
-    const securityCode = process.env.NEXT_PUBLIC_AMAP_SECURITY_CODE?.trim();
+    const securityCode = process.env.AMAP_LEGACY_CLIENT_CODE;
     if (!key) return;
 
     let cancelled = false;

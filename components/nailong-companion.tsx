@@ -78,7 +78,7 @@ export function NailongCompanion({ pose = "wave", className, interactive = false
     let timer: ReturnType<typeof setInterval> | undefined;
     const sync = () => {
       clearInterval(timer);
-      const awake = companionCanAnimate(visible, document.hidden, reduced.matches, paused);
+      const awake = companionCanAnimate(visible, document.hidden, reduced.matches || document.documentElement.dataset.motion === "lite", paused);
       node.dataset.awake = String(awake);
       if (awake && autoplay && interactive) timer = setInterval(() => setStep(value => nextCompanionStep(value, cycle.length)), 6000);
     };
@@ -88,7 +88,14 @@ export function NailongCompanion({ pose = "wave", className, interactive = false
     sync();
     document.addEventListener("visibilitychange", sync);
     reduced.addEventListener("change", sync);
-    return () => { clearInterval(timer); observer?.disconnect(); document.removeEventListener("visibilitychange", sync); reduced.removeEventListener("change", sync); };
+    window.addEventListener("niwa-motion-change", sync);
+    return () => {
+      clearInterval(timer);
+      observer?.disconnect();
+      document.removeEventListener("visibilitychange", sync);
+      reduced.removeEventListener("change", sync);
+      window.removeEventListener("niwa-motion-change", sync);
+    };
   }, [autoplay, interactive, paused, cycle.length]);
   const art = <span key={current} className={cn("nailong-art", `nailong-${current}`, imageFolder && "nailong-mobile-art", lagoon && "lagoon-art", ["camera", "gift", "calendar", "travel", "journal", "celebrate"].includes(current) && "nailong-feature-art")} role={interactive ? undefined : "img"} aria-label={interactive ? undefined : poses[current].label} aria-hidden={interactive || undefined}>{imageFolder && <Image unoptimized src={`/nailong/${imageFolder}/${current}.webp`} width={512} height={512} alt="" loading={priority ? "eager" : "lazy"} />}</span>;
   const accents = <span className="companion-accents" aria-hidden="true"><NiwaMotif className="companion-spark" /><Heart className="companion-heart" fill="currentColor" /><span className="companion-ground" /></span>;
@@ -119,7 +126,7 @@ export function NailongCompanion({ pose = "wave", className, interactive = false
         onClick={event => {
           if (swiped.current && event.detail) return;
           setStep(value => nextCompanionStep(value, cycle.length));
-          if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          if (document.documentElement.dataset.motion !== "lite" && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
             event.currentTarget.animate([
               { scale: "1.06 .91" }, { translate: "0 -6px", scale: ".98 1.03", offset: .45 }, { translate: "0 0", scale: "1" },
             ], { duration: 300, easing: "ease-out" });

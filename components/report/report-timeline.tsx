@@ -35,8 +35,10 @@ function ReportPolaroidCard({ item, index }: { item: ReportFeedItem; index: numb
   const [showMap, setShowMap] = useState(false);
   const tag = getReportTagMeta(item.tag);
   const tilt = cardRotation(item.id);
+  const { latitude, longitude } = item;
+  const hasCoords = latitude != null && longitude != null;
   const locationLabel =
-    item.address || `${item.latitude.toFixed(5)}, ${item.longitude.toFixed(5)}`;
+    item.address || (hasCoords ? `${latitude.toFixed(5)}, ${longitude.toFixed(5)}` : "未记录地点");
 
   return (
     <motion.article
@@ -103,22 +105,24 @@ function ReportPolaroidCard({ item, index }: { item: ReportFeedItem; index: numb
           <MapPin className="mt-0.5 size-3.5 shrink-0 text-nailong-deep" />
           <span className="min-w-0 flex-1 break-words leading-5">
             {locationLabel}
-            {item.accuracy_m ? `（±${Math.round(item.accuracy_m)}m）` : ""}
+            {hasCoords && item.accuracy_m ? `（±${Math.round(item.accuracy_m)}m）` : ""}
           </span>
         </div>
 
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <a
-            href={amapMarkerUrl(item.latitude, item.longitude, item.address || `${item.author_name}的报备`)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50/90 px-3 py-1 text-xs font-bold text-nailong-deep hover:bg-amber-100"
-          >
-            <ExternalLink className="size-3" />
-            在地图中打开
-          </a>
+          {hasCoords && (
+            <a
+              href={amapMarkerUrl(latitude, longitude, item.address || `${item.author_name}的报备`)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50/90 px-3 py-1 text-xs font-bold text-nailong-deep hover:bg-amber-100"
+            >
+              <ExternalLink className="size-3" />
+              在地图中打开
+            </a>
+          )}
 
-          {hasAmapClientKey && (
+          {hasCoords && hasAmapClientKey && (
             <button
               type="button"
               onClick={() => setShowMap((v) => !v)}
@@ -143,11 +147,11 @@ function ReportPolaroidCard({ item, index }: { item: ReportFeedItem; index: numb
           )}
         </div>
 
-        {showMap && (
+        {hasCoords && showMap && (
           <div className="mt-3">
             <ReportMap
-              latitude={item.latitude}
-              longitude={item.longitude}
+              latitude={latitude}
+              longitude={longitude}
               label={item.address || `${item.author_name} · ${tag.label}`}
             />
           </div>

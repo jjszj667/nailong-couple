@@ -1,10 +1,13 @@
-import { GlassLink } from "@/components/glass/link";
+import { saveMemoryPhotosAction } from "@/app/actions";
+import { CollectionEditor } from "@/components/collection-editor";
+import { MultiImagePicker } from "@/components/multi-image-picker";
+import { Flash } from "@/components/ui/flash";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { MemoryDateFilter } from "@/components/glass/date-fields";
 import { FeatureHero } from "@/components/feature-hero";
 import { MorphingAlbum } from "@/components/fx/morphing-album";
 import { TextEffect } from "@/components/fx/text-effect";
 import Link from "next/link";
-import { ImagePlus } from "lucide-react";
 import { getMemoriesData } from "@/lib/data";
 import { dateInShanghai } from "@/lib/life";
 import { formatDate } from "@/lib/utils";
@@ -15,22 +18,25 @@ export const metadata = { title: "我们的回忆" };
 const categories = [
   ["all", "全部"],
   ["food", "吃饭"],
-  ["life", "生活"],
+  ["daily", "日常"],
   ["travel", "旅行"],
   ["date", "约会"],
   ["gift", "礼物"],
+  ["selfie", "自拍"],
+  ["scenery", "风景"],
+  ["special", "特别"],
   ["other", "其他"],
 ] as const;
 
 export default async function MemoriesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ date?: string; category?: string }>;
+  searchParams: Promise<{ date?: string; category?: string; ok?: string; error?: string }>;
 }) {
   const query = await searchParams;
-  const category = categories.some(([value]) => value === query.category)
-    ? query.category!
-    : "all";
+  const requested = query.category === "life" ? "daily" : query.category;
+  const category = categories.find(([value]) => value === requested)?.[0] ?? "all";
+  const today = dateInShanghai();
   const data = await getMemoriesData(query.date, category);
   const months = Array.from(
     new Set(data.items.map((item) => item.date.slice(0, 7))),
@@ -57,9 +63,29 @@ export default async function MemoriesPage({
   return (
     <main data-feature="memories" className="page-shell feature-page py-7 sm:py-10">
       <FeatureHero feature="memories"><h1><TextEffect preset="blur">回忆相册</TextEffect></h1>
-        <GlassLink className="self-start" href={`/calendar/${dateInShanghai()}#photos`}>
-          <ImagePlus className="size-4" /> 添加照片
-        </GlassLink></FeatureHero>
+        <CollectionEditor title="添加照片" key={[query.ok, query.error, data.items[0]?.id].join("/")}>
+          <form action={saveMemoryPhotosAction} className="space-y-3">
+            <input type="hidden" name="return_to" value="/memories" />
+            <MultiImagePicker />
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label>照片日期
+                <input type="date" name="photo_date" className="field" required max={today}
+                  defaultValue={query.date && query.date <= today ? query.date : today} />
+              </label>
+              <label>分类
+                <select name="category" className="field" defaultValue={category === "all" ? "daily" : category}>
+                  {categories.slice(1).map(([value, label]) => (
+                    <option key={value} value={value}>{label}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <input name="caption" aria-label="照片说明" className="field" maxLength={240} placeholder="照片说明（可选）" />
+            <SubmitButton pendingText="正在上传…">上传照片</SubmitButton>
+          </form>
+        </CollectionEditor>
+      </FeatureHero>
+      <Flash ok={query.ok} error={query.error} />
 
       <div className="album-filters mb-4 flex gap-2 overflow-x-auto">
         {categories.map(([value, label]) => (
@@ -75,7 +101,7 @@ export default async function MemoriesPage({
 
       <form className="mb-7 flex max-w-md gap-2">
         <input type="hidden" name="category" value={category} />
-        <MemoryDateFilter key={query.date} initial={query.date} today={dateInShanghai()} />
+        <MemoryDateFilter key={query.date} initial={query.date} today={today} />
         <button className="pill-button px-4">查看</button>
       </form>
 

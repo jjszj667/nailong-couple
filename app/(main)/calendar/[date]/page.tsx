@@ -1,3 +1,5 @@
+import { EventOptions } from "@/components/glass/date-fields";
+import { ConfirmSubmitButton } from "@/components/ui/confirm-submit-button";
 import { NailongCompanion } from "@/components/nailong-companion";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -37,14 +39,14 @@ import { SharedVisual } from "@/components/motion/route-transition";
 import { AnniversaryMoment } from "@/components/anniversary-moment";
 
 const categoryLabels: Record<string, string> = {
-  daily: "生活",
+  daily: "日常",
   date: "约会",
   travel: "旅行",
-  food: "美食",
+  food: "吃饭",
   gift: "礼物",
   selfie: "自拍",
   scenery: "风景",
-  special: "特别时刻",
+  special: "特别",
   other: "其他",
 };
 
@@ -285,12 +287,9 @@ export default async function DayDetailPage({
                       >
                         <input type="hidden" name="photo_id" value={item.id} />
                         <input type="hidden" name="photo_date" value={date} />
-                        <button
-                          className="flex size-8 items-center justify-center rounded-full bg-white/90 text-muted shadow-sm"
-                          aria-label="删除我上传的照片"
-                        >
-                          <Trash2 className="size-4" />
-                        </button>
+                        <ConfirmSubmitButton className="flex size-8 items-center justify-center rounded-full bg-white/90 text-muted shadow-sm min-h-0 p-0" message="这张照片将移入最近删除，30 天内可以恢复。">
+                          <Trash2 className="size-4" /><span className="sr-only">删除我上传的照片</span>
+                        </ConfirmSubmitButton>
                       </form>
                     )}
                   </figure>
@@ -413,23 +412,7 @@ export default async function DayDetailPage({
                             required
                             defaultValue={event.event_date}
                           />
-                          <div className="grid gap-2 sm:grid-cols-2">
-                            <input
-                              name="event_type"
-                              className="field"
-                              required
-                              maxLength={30}
-                              defaultValue={event.event_type}
-                            />
-                            <select
-                              name="repeat_type"
-                              className="field"
-                              defaultValue={event.repeat_type}
-                            >
-                              <option value="none">仅这一次</option>
-                              <option value="yearly">每年重复</option>
-                            </select>
-                          </div>
+                          <EventOptions initialType={event.event_type} initialRepeat={event.repeat_type} />
                           <textarea
                             name="note"
                             className="field min-h-20"
@@ -465,12 +448,12 @@ export default async function DayDetailPage({
                             name="return_to"
                             value={`/calendar/${date}`}
                           />
-                          <SubmitButton
+                          <ConfirmSubmitButton
                             className="bg-stone-100 text-stone-600 shadow-none"
-                            pendingText="正在删除…"
+                            message="将永久删除该纪念日，删除后无法恢复。"
                           >
                             <Trash2 className="size-4" /> 删除纪念日
-                          </SubmitButton>
+                          </ConfirmSubmitButton>
                         </form>
                       </details>
                     )}

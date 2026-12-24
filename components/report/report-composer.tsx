@@ -26,6 +26,7 @@ import { cn } from "@/lib/utils";
 import type { ReportTag } from "@/types/database";
 
 type GeoState =
+  | { status: "manual"; address: string }
   | { status: "idle" }
   | { status: "locating" }
   | { status: "ready"; latitude: number; longitude: number; accuracy: number }
@@ -271,12 +272,16 @@ export function ReportComposer({
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!photoFile || geo.status !== "ready" || isPending) return;
+    if (!photoFile || !canSubmit) return;
     const fd = new FormData();
     fd.set("image", photoFile);
-    fd.set("latitude", String(geo.latitude));
-    fd.set("longitude", String(geo.longitude));
-    fd.set("accuracy", String(geo.accuracy));
+    if (geo.status === "ready") {
+      fd.set("latitude", String(geo.latitude));
+      fd.set("longitude", String(geo.longitude));
+      fd.set("accuracy", String(geo.accuracy));
+    } else if (geo.status === "manual") {
+      fd.set("manual_address", geo.address.trim());
+    }
     fd.set("tag", tag);
     fd.set("note", note.trim());
     fd.set("request_id", requestId);
@@ -285,7 +290,8 @@ export function ReportComposer({
     });
   }
 
-  const canSubmit = Boolean(photoFile && geo.status === "ready" && !compressing && !isPending && !schemaMissing);
+  const hasLocation = geo.status === "ready" || (geo.status === "manual" && geo.address.trim().length > 0);
+  const canSubmit = Boolean(photoFile && hasLocation && !compressing && !isPending && !schemaMissing);
   const currentTodayReward = state?.ok && state.todayTotal !== undefined ? state.todayTotal : initialTodayReward;
 
   return (
@@ -387,11 +393,12 @@ export function ReportComposer({
                         className={cn("size-4 shrink-0", geo.status === "locating" && "animate-spin")}
                       />
                     )}
-                    <span className="truncate">
+                    <span className="leading-5">
                       {geo.status === "locating" && "正在获取当前位置…"}
                       {geo.status === "ready" && `已定位 · 精度约 ±${geo.accuracy}m`}
                       {geo.status === "error" && geo.message}
                       {geo.status === "idle" && "等待定位…"}
+                      {geo.status === "manual" && "手动填写地点，不发送坐标"}
                     </span>
                   </div>
                   <button
@@ -400,9 +407,33 @@ export function ReportComposer({
                     className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/80 px-2.5 py-1 text-[11px] font-bold text-brown shadow-xs"
                   >
                     <RefreshCw className="size-3" />
-                    重定
+                    重新定位
                   </button>
                 </div>
+
+                {geo.status === "manual" ? (
+                  <input
+                    className="field"
+                    name="manual_address"
+                    aria-label="地点名称"
+                    placeholder="地点名称，如家里、公司"
+                    required
+                    maxLength={200}
+                    value={geo.address}
+                    onChange={(event) => setGeo({ status: "manual", address: event.target.value })}
+                  />
+                ) : geo.status !== "ready" && (
+                  <button
+                    type="button"
+                    className="min-h-10 text-sm font-bold text-nailong-deep"
+                    onClick={() => {
+                      locationEpoch.current++;
+                      setGeo({ status: "manual", address: "" });
+                    }}
+                  >
+                    暂不定位，手动填写地点
+                  </button>
+                )}
 
                 {/* 取景器 / 预览 */}
                 <div className="relative aspect-[4/3] w-full overflow-hidden rounded-3xl border border-amber-200/70 bg-stone-950">
@@ -450,7 +481,6 @@ export function ReportComposer({
                           <input
                             type="file"
                             accept="image/*"
-                            capture="environment"
                             className="sr-only"
                             onChange={(e) => {
                               const picked = e.target.files?.[0];
@@ -489,7 +519,6 @@ export function ReportComposer({
                         <input
                           type="file"
                           accept="image/*"
-                          capture="environment"
                           className="sr-only"
                           onChange={(e) => {
                             const picked = e.target.files?.[0];
@@ -562,7 +591,7 @@ export function ReportComposer({
 
                 {schemaMissing && (
                   <p role="alert" className="rounded-2xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-900">
-                    报备数据库尚未升级，请先在 Supabase SQL Editor 运行迁移脚本后再提交。
+                    报备功能暂不可用，请稍后再试。
                   </p>
                 )}
 
@@ -575,8 +604,8 @@ export function ReportComposer({
                   <Send className="size-4" />
                   {isPending
                     ? "正在上传报备…"
-                    : geo.status !== "ready"
-                      ? "等待定位完成后提交"
+                    : !hasLocation
+                      ? geo.status === "manual" ? "请填写地点" : "请定位或手动填写地点"
                       : !photoFile
                         ? "请先拍一张照片"
                         : "发送报备"}

@@ -13,7 +13,7 @@ export async function celebrate(origin: HTMLElement, reveal: () => void) {
     done = true;
     flushSync(reveal);
   };
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return change();
+  if (document.documentElement.dataset.motion === "lite" || matchMedia("(prefers-reduced-motion: reduce)").matches) return change();
   try {
     const { sweepPage, sweepFrom } = await import("@/components/liquid-glass/glass-sweep");
     if (!origin.isConnected) return;
@@ -47,7 +47,7 @@ export function ArrivalWave() {
   useEffect(() => {
     const login = previous.current === "/login";
     previous.current = path;
-    if (!login || path !== "/" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!login || path !== "/" || document.documentElement.dataset.motion === "lite" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const wave = document.createElement("div");
     wave.className = "jj-arrival-wave";
     wave.ariaHidden = "true";

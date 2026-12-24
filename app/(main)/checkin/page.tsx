@@ -59,15 +59,15 @@ export default async function CheckinPage({ searchParams }: { searchParams: Prom
         ) : (
           <>
             <section className="checkin-stats">
-              <Card interactive className="py-4">
+              <Card className="py-4">
                 <p className="text-xs text-muted">今日进度</p>
                 <p className="mt-2 text-xl font-black text-brown"><AnimatedNumber value={completed} /> / 2 餐</p>
               </Card>
-              <Card interactive className="py-4">
+              <Card className="py-4">
                 <p className="text-xs text-muted">连续缺卡</p>
                 <p className="mt-2 text-xl font-black text-brown"><AnimatedNumber value={data.missedStreak} /> 天</p>
               </Card>
-              <Card interactive className="py-4">
+              <Card className="py-4">
                 <p className="text-xs text-muted">本月完整签到</p>
                 <p className="mt-2 text-xl font-black text-brown"><AnimatedNumber value={data.monthCompleteDays} /> 天</p>
               </Card>
@@ -177,9 +177,9 @@ export default async function CheckinPage({ searchParams }: { searchParams: Prom
       <Flash {...flash} />
 
       <section className="checkin-stats">
-        <Card interactive className="py-4"><p className="text-xs text-muted">今日获得</p><Coin value={data.todayIncome} className="mt-2 text-xl" /></Card>
-        <Card interactive className="py-4"><p className="text-xs text-muted">今日状态</p><p className="mt-2 text-xl font-black text-brown">{todayValid ? "已完成" : data.dailyResults.some((item) => item.checkin_date === data.today) ? "缺卡" : "待结算"}</p></Card>
-        <Card interactive className="py-4"><p className="text-xs text-muted">当前连续缺卡</p><p className="mt-2 text-xl font-black text-brown"><AnimatedNumber value={missedStreak} /> 天</p></Card>
+        <Card className="py-4"><p className="text-xs text-muted">今日获得</p><Coin value={data.todayIncome} className="mt-2 text-xl" /></Card>
+        <Card className="py-4"><p className="text-xs text-muted">今日状态</p><p className="mt-2 text-xl font-black text-brown">{todayValid ? "已完成" : data.dailyResults.some((item) => item.checkin_date === data.today) ? "缺卡" : "待结算"}</p></Card>
+        <Card className="py-4"><p className="text-xs text-muted">当前连续缺卡</p><p className="mt-2 text-xl font-black text-brown"><AnimatedNumber value={missedStreak} /> 天</p></Card>
       </section>
 
       <p className="checkin-rule">一餐准时签到即算完成，补签不计入有效签到。</p>

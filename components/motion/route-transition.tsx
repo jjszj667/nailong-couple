@@ -19,8 +19,8 @@ export function RouteTransition({ children }: { children: ReactNode }) {
       ) : (
         <motion.div
           key={pathname}
-          initial={{ opacity: 0, y: 14, scale: 0.985, filter: "blur(6px)" }}
-          animate={{ opacity: 1, y: 0, scale: 1, filter: "none" }}
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
           transition={{ type: "spring", stiffness: 300, damping: 26, mass: 0.75 }}
           className="route-content"
         >

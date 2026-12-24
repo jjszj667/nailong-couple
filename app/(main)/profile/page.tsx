@@ -125,7 +125,7 @@ export default async function ProfilePage({
                 {group.title}
               </h2>
               <Card className="profile-menu divide-y divide-line p-2">
-                {group.items.map(([href, label, Icon]) => (
+                {group.items.filter(([href]) => data.profile.role !== "admin" || (href !== "/wallet" && href !== "/orders")).map(([href, label, Icon]) => (
                   <Link
                     href={href === "/daily/today" ? `/daily/${today}` : href}
                     key={label}

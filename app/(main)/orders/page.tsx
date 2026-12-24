@@ -43,7 +43,7 @@ export default async function OrdersPage({
                       申请于 {formatDate(order.created_at, true)}
                     </p>
                   </div>
-                  <Coin value={order.price_snapshot} className="hidden sm:flex" />
+                  <Coin value={order.price_snapshot} className="shrink-0 text-sm" />
                   <ArrowRight className="size-4 shrink-0 text-muted" />
                 </Card>
               </Link>

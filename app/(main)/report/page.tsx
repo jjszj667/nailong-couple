@@ -28,14 +28,14 @@ export default async function ReportPage({
       <Flash {...flash} />
 
       <section className="mb-5 grid grid-cols-2 gap-3 sm:gap-4" aria-label="今日报备进度">
-        <Card interactive className="py-4">
+        <Card className="py-4">
           <p className="text-xs font-semibold text-muted">今日报备奖励</p>
           <p className="mt-1.5 flex items-baseline gap-1 text-2xl font-black text-brown">
             <AnimatedNumber value={data.todayReward} />
             <span className="text-sm font-bold text-muted">/ 10 币</span>
           </p>
         </Card>
-        <Card interactive className="py-4">
+        <Card className="py-4">
           <p className="text-xs font-semibold text-muted">近 14 天报备</p>
           <p className="mt-1.5 flex items-baseline gap-1 text-2xl font-black text-brown">
             <AnimatedNumber value={data.totalCount} />
@@ -53,8 +53,8 @@ export default async function ReportPage({
       {data.schemaMissing ? (
         <EmptyState
           icon={Database}
-          title="数据库尚未升级"
-          description="请先在 Supabase SQL Editor 运行 两份报备迁移（202612240001 和 202612240002），升级后即可保存和查看双方报备。"
+          title="报备功能暂不可用"
+          description="请稍后再试。"
         />
       ) : data.totalCount === 0 ? (
         <EmptyState

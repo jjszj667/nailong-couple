@@ -1,3 +1,4 @@
+import { ConfirmSubmitButton } from "@/components/ui/confirm-submit-button";
 import { EventOptions } from "@/components/glass/date-fields";
 import { FeatureHero } from "@/components/feature-hero";
 import Link from "next/link";
@@ -307,12 +308,9 @@ export default async function CalendarPage({
                                 name="return_to"
                                 value={returnTo}
                               />
-                              <button
-                                className="flex size-9 items-center justify-center rounded-full bg-white text-muted"
-                                aria-label="删除纪念日"
-                              >
-                                <Trash2 className="size-4" />
-                              </button>
+                              <ConfirmSubmitButton className="flex size-9 items-center justify-center rounded-full bg-white text-muted min-h-0 p-0" message="将永久删除该纪念日，删除后无法恢复。">
+                                <Trash2 className="size-4" /><span className="sr-only">删除纪念日</span>
+                              </ConfirmSubmitButton>
                             </form>
                           )}
                         </div>
@@ -345,21 +343,7 @@ export default async function CalendarPage({
                                 required
                                 defaultValue={event.event_date}
                               />
-                              <div className="grid grid-cols-2 gap-2">
-                                <input
-                                  name="event_type"
-                                  className="field"
-                                  defaultValue={event.event_type}
-                                />
-                                <select
-                                  name="repeat_type"
-                                  className="field"
-                                  defaultValue={event.repeat_type}
-                                >
-                                  <option value="none">仅这一次</option>
-                                  <option value="yearly">每年重复</option>
-                                </select>
-                              </div>
+                              <EventOptions initialType={event.event_type} initialRepeat={event.repeat_type} />
                               <textarea
                                 name="note"
                                 className="field min-h-16"

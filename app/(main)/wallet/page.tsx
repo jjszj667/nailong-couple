@@ -21,27 +21,27 @@ export default async function WalletPage() {
     <main data-feature="wallet" className="page-shell feature-page py-7 sm:py-10">
       <FeatureHero feature="wallet"><h1><TextEffect preset="blur">奶龙币钱包</TextEffect></h1></FeatureHero>
       <section className="wallet-summary grid gap-4 sm:grid-cols-3">
-        <Card interactive className="bg-brown text-white sm:col-span-3">
+        <Card className="bg-brown text-white sm:col-span-3">
           <p className="text-sm text-white/65">总奶龙币</p>
           <p className="mt-2 text-4xl font-black">
             <span className="inline-block" data-arrival="wallet-total" aria-label={((wallet?.available_balance ?? 0) + (wallet?.frozen_balance ?? 0)).toLocaleString("zh-CN")}><AnimatedNumber value={(wallet?.available_balance ?? 0) + (wallet?.frozen_balance ?? 0)} /></span>
           </p>
         </Card>
-        <Card interactive>
+        <Card>
           <p className="text-xs text-muted">可用余额</p>
           <Coin
             value={wallet?.available_balance ?? 0}
             className="mt-2 text-2xl"
           />
         </Card>
-        <Card interactive>
+        <Card>
           <p className="text-xs text-muted">冻结余额</p>
           <p className="mt-2 flex items-center gap-2 text-2xl font-black text-brown">
             <Snowflake className="size-5 text-sky-500" />
             <AnimatedNumber value={wallet?.frozen_balance ?? 0} />
           </p>
         </Card>
-        <Card interactive>
+        <Card>
           <p className="text-xs text-muted">钱包状态</p>
           <p className="mt-2 flex items-center gap-2 font-bold text-green-700">
             <WalletCards className="size-5" />

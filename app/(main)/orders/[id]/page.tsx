@@ -1,3 +1,4 @@
+import { ConfirmSubmitButton } from "@/components/ui/confirm-submit-button";
 import { FeatureHero } from "@/components/feature-hero";
 import { NailongCompanion } from "@/components/nailong-companion";
 import Link from "next/link";
@@ -136,12 +137,12 @@ export default async function OrderPage({
           {order.status === "pending" && (
             <form action={cancelOrderAction} className="pt-2">
               <input type="hidden" name="order_id" value={order.id} />
-              <SubmitButton
+              <ConfirmSubmitButton
                 className="bg-stone-100 text-stone-700 shadow-none"
-                pendingText="正在取消…"
+                message="将取消本次兑换，冻结的奶龙币会退回钱包。"
               >
                 取消兑换
-              </SubmitButton>
+              </ConfirmSubmitButton>
             </form>
           )}
         </div>

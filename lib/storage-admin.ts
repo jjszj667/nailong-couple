@@ -37,44 +37,36 @@ async function listFolder(bucket: string, prefix = "", depth = 0): Promise<Stora
   return result;
 }
 
-// PostgREST truncates large result sets. Check the actual bucket paths in bounded batches.
-async function referencedReportPaths(files: StorageObjectInfo[]) {
+// Bound requests by actual object names. Never classify a truncated batch as orphaned.
+async function getReferencedPaths(files: StorageObjectInfo[]) {
   const supabase = await createClient();
-  const paths = files.filter((item) => item.bucket === "report-images").map((item) => item.path);
-  const found = new Set<string>();
-  for (let i = 0; i < paths.length; i += 40) {
-    const { data, error } = await supabase.from("couple_reports").select("image_url")
-      .in("image_url", paths.slice(i, i + 40));
-    if (error) throw error;
-    for (const row of data ?? []) found.add(row.image_url);
-  }
-  return found;
-}
-
-async function getReferencedPaths() {
-  const supabase = await createClient();
-  const [checkins, memories, profiles, products, wishes, places, productMysteries, orderMysteries] = await Promise.all([
-    supabase.from("checkins").select("image_url"),
-    supabase.from("memory_photos").select("image_url"),
-    supabase.from("profiles").select("avatar_url"),
-    supabase.from("products").select("image_url"),
-    supabase.from("wishes").select("image_url"),
-    supabase.from("places").select("image_url"),
-    supabase.from("product_mystery_details").select("reveal_image_url"),
-    supabase.from("order_mystery_details").select("reveal_image_url"),
-  ]);
-  const failed = [checkins, memories, profiles, products, wishes, places, productMysteries, orderMysteries].find((result) => result.error);
-  if (failed?.error) throw failed.error;
   const references = new Set<string>();
-  const add = (bucket: string, rows: Array<Record<string, unknown>> | null, key: string) => rows?.forEach((row) => { const value = row[key]; if (typeof value === "string" && value) references.add(`${bucket}/${value}`); });
-  add("checkin-images", checkins.data, "image_url");
-  add("life-images", memories.data, "image_url");
-  add("avatars", profiles.data, "avatar_url");
-  add("product-images", products.data, "image_url");
-  add("life-images", wishes.data, "image_url");
-  add("life-images", places.data, "image_url");
-  add("life-images", productMysteries.data, "reveal_image_url");
-  add("life-images", orderMysteries.data, "reveal_image_url");
+  const sources = {
+    "checkin-images": ["checkins", "image_url"],
+    "report-images": ["couple_reports", "image_url"],
+    "product-images": ["products", "image_url"],
+    avatars: ["profiles", "avatar_url"],
+  } as const;
+  await Promise.all(buckets.map(async (bucket) => {
+    const paths = files.filter(item => item.bucket === bucket).map(item => item.path);
+    for (let i = 0; i < paths.length; i += 40) {
+      const batch = paths.slice(i, i + 40);
+      if (bucket === "life-images") {
+        // RLS hides a partner's trash even from the storage administrator.
+        const { data, error } = await supabase.rpc("referenced_life_paths", { paths: batch });
+        if (error) throw error;
+        if (!Array.isArray(data)) throw new Error("无法确认生活图片引用。");
+        for (const path of data) references.add(bucket + "/" + path);
+        continue;
+      }
+      const [table, column] = sources[bucket];
+      const { data, error, count } = await supabase.from(table)
+        .select(column === "image_url" ? "path:image_url" : "path:avatar_url", { count: "exact" }).in(column, batch);
+      if (error) throw error;
+      if (!data || count !== data.length) throw new Error("图片引用查询不完整，已停止清理。");
+      for (const row of data) references.add(bucket + "/" + row.path);
+    }
+  }));
   return references;
 }
 
@@ -89,13 +81,12 @@ function thresholdFor(item: StorageObjectInfo) {
 export async function getStorageAdminData() {
   await requireAdmin();
   const supabase = await createClient();
-  const [filesByBucket, references, settingRes] = await Promise.all([
+  const [filesByBucket, settingRes] = await Promise.all([
     Promise.all(buckets.map((bucket) => listFolder(bucket))),
-    getReferencedPaths(),
     supabase.from("system_settings").select("*").eq("key", "warning_storage_mb").maybeSingle(),
   ]);
   const files = filesByBucket.flat();
-  const reportRefs = await referencedReportPaths(files);
+  const references = await getReferencedPaths(files);
   const now = Date.now();
   const recentBoundary = now - 30 * 86_400_000;
   const totalSize = files.reduce((sum, item) => sum + item.size, 0);
@@ -108,9 +99,8 @@ export async function getStorageAdminData() {
     recentSize: recent.reduce((sum, item) => sum + item.size, 0),
     largest: [...files].sort((a, b) => b.size - a.size).slice(0, 10),
     oversized: files.filter((item) => item.size > thresholdFor(item)).sort((a, b) => b.size - a.size),
-    orphans: files.filter((item) => item.bucket === "report-images"
-      ? Boolean(item.createdAt && Date.parse(item.createdAt) < now - 86_400_000 && !reportRefs.has(item.path))
-      : !references.has(`${item.bucket}/${item.path}`)),
+    orphans: files.filter(item => !references.has(item.bucket + "/" + item.path) &&
+      (item.bucket !== "report-images" || Boolean(item.createdAt && Date.parse(item.createdAt) < now - 86_400_000))),
     warningMb: Number(settingRes.data?.value ?? 800),
     bucketStats: buckets.map((bucket) => {
       const matches = files.filter((item) => item.bucket === bucket);

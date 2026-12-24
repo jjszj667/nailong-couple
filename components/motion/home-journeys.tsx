@@ -100,7 +100,7 @@ export function HomeJourneys() {
           window.scrollTo({ top: trip.scroll, behavior: "instant" });
           restored = true;
         }
-        if (reduced.matches) { cancelWait(); return; }
+        if (reduced.matches || document.documentElement.dataset.motion === "lite") { cancelWait(); return; }
         if (lastScroll !== scrollY) { lastScroll = scrollY; schedule(); return; }
         const node = marker(target.closest("[data-journey-card]") ?? target);
         const landing = stop(target.closest("[data-journey-card]") ?? target);
@@ -170,6 +170,7 @@ export function HomeJourneys() {
     window.addEventListener("pointerdown", reset, { passive: true });
     window.addEventListener("wheel", reset, { passive: true });
     window.addEventListener("popstate", pop);
+    window.addEventListener("niwa-motion-change", reset);
     reduced.addEventListener("change", reset);
     return () => {
       reset();
@@ -177,6 +178,7 @@ export function HomeJourneys() {
       window.removeEventListener("pointerdown", reset);
       window.removeEventListener("wheel", reset);
       window.removeEventListener("popstate", pop);
+      window.removeEventListener("niwa-motion-change", reset);
       reduced.removeEventListener("change", reset);
     };
   }, []);

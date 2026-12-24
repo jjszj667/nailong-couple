@@ -40,7 +40,7 @@ export function PageMotion({ children }: { children: ReactNode }) {
     };
     const pointer = (event: PointerEvent) => {
       if (reduced || !fine.matches || frame) return;
-      const el = (event.target as Element).closest<HTMLElement>(".home-hero,.explore-tile,.feature-hero");
+      const el = (event.target as Element).closest<HTMLElement>(".home-hero,.feature-hero");
       if (!el) { reset(); return; }
       if (tilted !== el) reset();
       tilted = el;

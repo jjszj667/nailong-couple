@@ -337,8 +337,8 @@ export type CoupleReport = {
   id: string;
   user_id: string;
   image_url: string;
-  latitude: number;
-  longitude: number;
+  latitude: number | null;
+  longitude: number | null;
   accuracy_m: number | null;
   address: string | null;
   note: string | null;

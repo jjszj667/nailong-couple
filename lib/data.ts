@@ -4,8 +4,9 @@ import { currentRelease, siteRelease, withSiteRelease } from "@/lib/site-release
 
 import { createClient } from "@/lib/supabase/server";
 import { requireAdmin, requireUser } from "@/lib/auth";
-import { resolvePartnerProfile } from "@/lib/life";
-import { getPublicImageUrl, SHANGHAI_TIME_ZONE } from "@/lib/utils";
+import { dateInShanghai, resolvePartnerProfile } from "@/lib/life";
+import { getCoupleContext, signStorageUrls } from "@/lib/couple-context";
+import { getPublicImageUrl } from "@/lib/utils";
 import type {
   Announcement,
   Checkin,
@@ -29,16 +30,10 @@ import type {
   WishAdminMeta,
 } from "@/types/database";
 
-export function shanghaiToday() {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: SHANGHAI_TIME_ZONE,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
-}
-
-function calculateStreak(checkins: Checkin[], today: string) {
+export function calculateStreak(
+  checkins: Pick<Checkin, "checkin_date" | "type" | "checkin_kind">[],
+  today: string,
+) {
   const counts = new Map<string, Set<string>>();
   for (const item of checkins) {
     if (item.checkin_kind === "makeup") continue;
@@ -56,41 +51,34 @@ function calculateStreak(checkins: Checkin[], today: string) {
 }
 
 async function signCheckinImages(checkins: Checkin[]) {
-  if (!checkins.length) return [];
-  const supabase = await createClient();
-  const { data } = await supabase.storage
-    .from("checkin-images")
-    .createSignedUrls(
-      checkins.map((item) => item.image_url),
-      3600,
-    );
-  return checkins.map((item, index) => ({
+  const urls = await signStorageUrls("checkin-images", checkins.map((item) => item.image_url));
+  return checkins.map((item) => ({
     ...item,
-    signed_url: data?.[index]?.signedUrl ?? null,
+    signed_url: urls.get(item.image_url) ?? null,
   }));
 }
 
 async function signMemoryImages(photos: MemoryPhoto[]) {
-  if (!photos.length) return [];
-  const supabase = await createClient();
-  const { data } = await supabase.storage.from("life-images").createSignedUrls(
-    photos.map((item) => item.image_url),
-    3600,
-  );
-  return photos.map((item, index) => ({
+  const urls = await signStorageUrls("life-images", photos.map((item) => item.image_url));
+  return photos.map((item) => ({
     ...item,
-    signed_url: data?.[index]?.signedUrl ?? null,
+    signed_url: urls.get(item.image_url) ?? null,
   }));
 }
 
-export async function getUserOverview() {
+async function settleOverview() {
   const { profile } = await requireUser();
   const supabase = await createClient();
   if (profile.role !== "admin") {
     const settlement = await supabase.rpc("settle_my_checkin_days");
     if (settlement.error) throw new Error(`签到结算失败：${settlement.error.message}`);
   }
-  const today = shanghaiToday();
+  return { profile, supabase };
+}
+
+export async function getUserOverview(session = settleOverview()) {
+  const { profile, supabase } = await session;
+  const today = dateInShanghai();
   const monthStart = `${today.slice(0, 7)}-01`;
   const historyStart = new Date(
     new Date(`${today}T12:00:00+08:00`).getTime() - 400 * 86_400_000,
@@ -197,15 +185,16 @@ export async function getUserOverview() {
 }
 
 export async function getCheckinPageData() {
-  const supabase = await createClient();
-  const overview = await getUserOverview();
-  const [settingsRes, daysRes, stateRes] = await Promise.all([
+  const session = settleOverview();
+  const { profile, supabase } = await session;
+  const [overview, settingsRes, daysRes, stateRes] = await Promise.all([
+    getUserOverview(session),
     supabase.from("system_settings").select("*")
       .in("key", ["lunch_reward", "dinner_reward", "daily_complete_reward"]),
     supabase.from("checkin_daily_results").select("*")
-      .eq("user_id", overview.profile.id).order("checkin_date", { ascending: false }).limit(30),
+      .eq("user_id", profile.id).order("checkin_date", { ascending: false }).limit(30),
     supabase.from("checkin_settlement_state").select("*")
-      .eq("user_id", overview.profile.id).maybeSingle(),
+      .eq("user_id", profile.id).maybeSingle(),
   ]);
   if (daysRes.error || stateRes.error) throw new Error("无法读取签到结算记录。请稍后重试。");
   return { ...overview, settings: (settingsRes.data ?? []) as SystemSetting[],
@@ -214,29 +203,16 @@ export async function getCheckinPageData() {
 }
 
 export async function getAdminPartnerCheckinData() {
-  const { profile } = await requireAdmin();
+  await requireAdmin();
   const supabase = await createClient();
-  const today = shanghaiToday();
+  const today = dateInShanghai();
   const monthStart = `${today.slice(0, 7)}-01`;
   const historyStart = new Date(
     new Date(`${today}T12:00:00+08:00`).getTime() - 400 * 86_400_000,
   )
     .toISOString()
     .slice(0, 10);
-  const [relationshipRes, profilesRes] = await Promise.all([
-    supabase
-      .from("relationship_settings")
-      .select("*")
-      .eq("id", true)
-      .maybeSingle(),
-    supabase.from("profiles").select("*").order("created_at"),
-  ]);
-  const profiles = (profilesRes.data ?? []) as Profile[];
-  const partner = resolvePartnerProfile(
-    profile,
-    profiles,
-    relationshipRes.data as RelationshipSettings | null,
-  );
+  const { partner } = await getCoupleContext();
 
   if (!partner) {
     return {
@@ -337,7 +313,7 @@ export async function getOrders(limit?: number) {
 export async function getOrder(id: string) {
   const { profile } = await requireUser();
   const supabase = await createClient();
-  const [orderRes, transactionsRes, relationshipRes, profilesRes] =
+  const [orderRes, transactionsRes, { partner }] =
     await Promise.all([
       supabase
         .from("orders")
@@ -351,22 +327,12 @@ export async function getOrder(id: string) {
         .eq("related_order_id", id)
         .eq("user_id", profile.id)
         .order("created_at"),
-      supabase
-        .from("relationship_settings")
-        .select("*")
-        .eq("id", true)
-        .maybeSingle(),
-      supabase.from("profiles").select("*").order("created_at"),
+      getCoupleContext(),
     ]);
-  const relationship = relationshipRes.data as RelationshipSettings | null;
   return {
     order: orderRes.data as Order | null,
     transactions: (transactionsRes.data ?? []) as WalletTransaction[],
-    partner: resolvePartnerProfile(
-      profile,
-      (profilesRes.data ?? []) as Profile[],
-      relationship,
-    ),
+    partner,
   };
 }
 
@@ -377,7 +343,7 @@ export async function getWalletData() {
     const { error } = await supabase.rpc("settle_my_checkin_days");
     if (error) throw new Error(`签到结算失败：${error.message}`);
   }
-  const [walletRes, transactionsRes, relationshipRes, profilesRes] =
+  const [walletRes, transactionsRes, { partner }] =
     await Promise.all([
       supabase
         .from("wallet_balances")
@@ -390,22 +356,12 @@ export async function getWalletData() {
         .eq("user_id", profile.id)
         .order("created_at", { ascending: false })
         .limit(100),
-      supabase
-        .from("relationship_settings")
-        .select("*")
-        .eq("id", true)
-        .maybeSingle(),
-      supabase.from("profiles").select("*").order("created_at"),
+      getCoupleContext(),
     ]);
-  const relationship = relationshipRes.data as RelationshipSettings | null;
   return {
     wallet: walletRes.data as WalletBalance | null,
     transactions: (transactionsRes.data ?? []) as WalletTransaction[],
-    partner: resolvePartnerProfile(
-      profile,
-      (profilesRes.data ?? []) as Profile[],
-      relationship,
-    ),
+    partner,
   };
 }
 
@@ -444,19 +400,8 @@ export async function getAdminReleases() {
 }
 
 export async function getMemoriesData(date?: string, category = "all") {
-  const { profile } = await requireUser();
+  const { profile, profiles, partner } = await getCoupleContext();
   const supabase = await createClient();
-  const [relationshipRes, profilesRes] = await Promise.all([
-    supabase
-      .from("relationship_settings")
-      .select("*")
-      .eq("id", true)
-      .maybeSingle(),
-    supabase.from("profiles").select("*").order("created_at"),
-  ]);
-  const profiles = (profilesRes.data ?? []) as Profile[];
-  const relationship = relationshipRes.data as RelationshipSettings | null;
-  const partner = resolvePartnerProfile(profile, profiles, relationship);
   const memberIds = [profile.id, partner?.id].filter((value): value is string =>
     Boolean(value),
   );
@@ -479,24 +424,19 @@ export async function getMemoriesData(date?: string, category = "all") {
     checkinsQuery = checkinsQuery.eq("checkin_date", date);
     photosQuery = photosQuery.eq("photo_date", date);
   }
+  if (category !== "all") {
+    photosQuery = photosQuery.eq("category", category === "life" ? "daily" : category);
+  }
   const [checkinsRes, photosRes] = await Promise.all([
     checkinsQuery,
     photosQuery,
   ]);
-  const checkins =
+  const [checkins, photos] = await Promise.all([
     category === "all" || category === "food"
-      ? await signCheckinImages((checkinsRes.data ?? []) as Checkin[])
-      : [];
-  const rawPhotos = (photosRes.data ?? []) as MemoryPhoto[];
-  const filteredPhotos =
-    category === "all" || category === "life"
-      ? rawPhotos
-      : rawPhotos.filter((item) =>
-          category === "other"
-            ? !["travel", "date", "gift", "food"].includes(item.category)
-            : item.category === category,
-        );
-  const photos = await signMemoryImages(filteredPhotos);
+      ? signCheckinImages((checkinsRes.data ?? []) as Checkin[])
+      : [],
+    signMemoryImages((photosRes.data ?? []) as MemoryPhoto[]),
+  ]);
   const profileMap = new Map(profiles.map((item) => [item.id, item]));
   return {
     profile,
@@ -549,7 +489,7 @@ export async function getProfileData() {
     profile,
     avatarUrl: getPublicImageUrl("avatars", profile.avatar_url),
     totalCheckins: checkins.length,
-    streak: calculateStreak(checkins, shanghaiToday()),
+    streak: calculateStreak(checkins, dateInShanghai()),
     totalEarned: transactions
       .filter((item) => item.direction === "income")
       .reduce((sum, item) => sum + item.amount, 0),
@@ -565,7 +505,7 @@ export async function getProfileData() {
 export async function getAdminDashboard() {
   const { profile } = await requireAdmin();
   const supabase = await createClient();
-  const today = shanghaiToday();
+  const today = dateInShanghai();
   const [
     profilesRes,
     relationshipRes,
