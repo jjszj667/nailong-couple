@@ -1,18 +1,18 @@
 import type { ReleaseAnnouncement } from "@/types/database";
 
 // Shipped with this build. No account, service key or write to the announcements table is needed.
-const version = "2026.12.12";
-const published = "2026-12-12T08:18:00+08:00";
+const version = "2026.12.24";
+const published = "2026-12-24T20:00:00+08:00";
 
 export const siteRelease: ReleaseAnnouncement = {
   id: `site-${version}`,
   version,
-  title: "小屋换新了",
+  title: "情侣报备和全站新动效上线啦",
   content: [
-    "签到、纪念日和心情都搬到了首页。其他功能可以从右上角的「更多」找到。",
-    "点一下太阳和月亮，就能在晴空和星夜之间切换。左右滑动奶龙，还能换个动作。",
-    "这次新增了 18 个奶龙造型，打开「我的」里的「奶龙小相册」就能看全。回忆相册也可以左右滑动翻页了。",
-    "已有记录和奶龙币余额不受这次更新影响，签到和兑换规则保持不变。",
+    "新增「情侣报备」功能：点底部中间的亮眼报备按钮，随时拍照带上此刻位置发给 TA，两个人都能发也能看。",
+    "每次报备可获得 2 枚奶龙币（每天上限 10 枚），对方报备时顶部会弹出实时提醒，点开还能在地图里看位置。",
+    "全站动效全面升级：新增极光背景、点击星火、按钮水波纹、流光边框、数字滚轮、3D 倾斜卡片和回忆大图展开动效。",
+    "如果觉得动画太华丽，可以在「我的」页面把「动画效果」切换成精简模式。已有记录和奶龙币不受影响。",
   ].join("\n\n"),
   status: "published",
   is_forced: false,
