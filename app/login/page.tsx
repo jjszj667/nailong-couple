@@ -1,5 +1,4 @@
 import { UpdateNotice } from "@/components/release-popup";
-import { BirthdaySurprise } from "@/components/birthday-surprise";
 import { NailongCompanion } from "@/components/nailong-companion";
 import { redirect } from "next/navigation";
 import { GlassInput } from "@/components/liquid-glass/glass-input";
@@ -24,11 +23,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     <main className="login-page">
       <header className="welcome-bar"><Brand /><SkySwitch /></header>
       <section className="welcome-stage">
-        <BirthdaySurprise compact>
           <div className="companion-island">
             <NailongCompanion pose="hello" interactive autoplay priority className="login-companion" />
           </div>
-        </BirthdaySurprise>
         <div className="entry-glass">
           <h1>欢迎回家<Heart aria-hidden="true" /></h1>
           <Flash error={error} />

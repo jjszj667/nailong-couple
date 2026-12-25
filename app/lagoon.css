@@ -334,3 +334,9 @@ dialog.album-viewer {
   .mood-character { width: min(48%,170px); }
   .mood-options { grid-template-columns: repeat(7,minmax(40px,1fr)); overflow-x: auto; }
 }
+
+.motion-environment[data-night="true"] [data-aurora-mode] {
+  z-index: 0;
+  opacity: .28;
+  mix-blend-mode: screen;
+}

@@ -29,16 +29,12 @@ function readStoredOverride(): MotionLevel | null {
   }
 }
 
+function systemRequestsLite() {
+  return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
 function getClientMotionLevel(): MotionLevel {
-  const stored = readStoredOverride();
-  if (stored) return stored;
-  if (
-    typeof window !== "undefined" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  ) {
-    return "lite";
-  }
-  return "full";
+  return systemRequestsLite() ? "lite" : readStoredOverride() ?? "full";
 }
 
 function getServerMotionLevel(): MotionLevel {
@@ -75,7 +71,7 @@ export function setMotionLevel(next: MotionLevel) {
     // 忽略隐私模式存储限制
   }
   if (typeof document !== "undefined") {
-    document.documentElement.dataset.motion = next;
+    document.documentElement.dataset.motion = getClientMotionLevel();
   }
   window.dispatchEvent(new Event(CHANGE_EVENT));
 }
@@ -102,7 +98,9 @@ export function MotionPreferenceProvider({
   );
 
   useEffect(() => {
+    if (document.documentElement.dataset.motion === level) return;
     document.documentElement.dataset.motion = level;
+    window.dispatchEvent(new Event(CHANGE_EVENT));
   }, [level]);
 
   return (
@@ -120,18 +118,20 @@ export function useMotionLevel() {
 
 export function MotionLevelSwitch() {
   const { level, setLevel } = useMotionLevel();
+  const systemLite = useSyncExternalStore(subscribeMotion, systemRequestsLite, () => false);
   const isFull = level === "full";
   return (
     <div className="mb-4 border-b border-line pb-4">
       <Switch
+        disabled={systemLite}
         checked={isFull}
         onChange={(checked) => setLevel(checked ? "full" : "lite")}
         label={isFull ? "动画效果：满格" : "动画效果：精简"}
         color="#e59a1a"
         size="md"
         description={
-          isFull
-            ? "已开启极光背景、点击星火、3D 卡片与流光特效。"
+          systemLite ? "系统已开启减少动态效果。关闭系统设置后可调节站内动效。" : isFull
+            ? "星夜场景开启极光背景、点击星火、3D 卡片与流光特效。"
             : "精简模式已关闭 WebGL 背景与重粒子特效，更省电流畅。"
         }
       />

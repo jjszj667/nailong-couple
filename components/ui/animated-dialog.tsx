@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 export async function closeAnimatedDialog(dialog: HTMLDialogElement | null) {
   if (!dialog?.open || dialog.dataset.closing === "true") return;
   dialog.dataset.closing = "true";
-  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) await new Promise<void>((resolve) => setTimeout(resolve, motion.fast));
+  if (document.documentElement.dataset.motion !== "lite" && !matchMedia("(prefers-reduced-motion: reduce)").matches) await new Promise<void>((resolve) => setTimeout(resolve, motion.fast));
   dialog.close();
   delete dialog.dataset.closing;
 }

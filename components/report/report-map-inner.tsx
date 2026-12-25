@@ -17,14 +17,14 @@ type AMapGlobal = {
 
 declare global {
   interface Window {
-    _AMapSecurityConfig?: { serviceHost: string } | { securityJsCode: string };
+    _AMapSecurityConfig?: { serviceHost: string };
     AMap?: AMapGlobal;
   }
 }
 
 let amapLoaderPromise: Promise<AMapGlobal> | null = null;
 
-function loadAmapScript(key: string, securityCode?: string): Promise<AMapGlobal> {
+function loadAmapScript(key: string): Promise<AMapGlobal> {
   if (typeof window === "undefined") {
     return Promise.reject(new Error("AMap requires browser environment"));
   }
@@ -33,9 +33,7 @@ function loadAmapScript(key: string, securityCode?: string): Promise<AMapGlobal>
   }
   if (!amapLoaderPromise) {
     amapLoaderPromise = new Promise<AMapGlobal>((resolve, reject) => {
-      window._AMapSecurityConfig = securityCode
-        ? { securityJsCode: securityCode }
-        : { serviceHost: window.location.origin + "/api/amap" };
+      window._AMapSecurityConfig = { serviceHost: window.location.origin + "/api/amap" };
       const script = document.createElement("script");
       script.src = `https://webapi.amap.com/maps?v=2.0&key=${encodeURIComponent(key)}`;
       script.async = true;
@@ -73,13 +71,12 @@ export function ReportMapInner({
 
   useEffect(() => {
     const key = process.env.NEXT_PUBLIC_AMAP_KEY?.trim();
-    const securityCode = process.env.AMAP_LEGACY_CLIENT_CODE;
     if (!key) return;
 
     let cancelled = false;
     let map: AMapInstance | null = null;
 
-    loadAmapScript(key, securityCode)
+    loadAmapScript(key)
       .then((AMap) => {
         if (cancelled || !containerRef.current) return;
         const center: [number, number] = [longitude, latitude];

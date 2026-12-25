@@ -17,10 +17,6 @@ export function formatDate(value: string | Date, withTime = false) {
   }).format(new Date(value));
 }
 
-export function formatCoins(value: number | null | undefined) {
-  return new Intl.NumberFormat("zh-CN").format(value ?? 0);
-}
-
 export function getPublicImageUrl(bucket: string, path?: string | null) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   if (!url || !path) return null;

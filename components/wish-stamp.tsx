@@ -6,7 +6,7 @@ import { formatDate } from "@/lib/utils";
 export function WishStamp({ id, completedAt, fresh }: { id: string; completedAt: string | null; fresh: boolean }) {
   const stamp = useRef<HTMLSpanElement>(null);
   useEffect(() => {
-    if (!fresh || !stamp.current || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!fresh || !stamp.current || document.documentElement.dataset.motion === "lite" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const node = stamp.current;
     let animation: Animation | undefined;
     const observer = new IntersectionObserver(([entry]) => {
@@ -17,7 +17,7 @@ export function WishStamp({ id, completedAt, fresh }: { id: string; completedAt:
         if (sessionStorage.getItem(key)) return;
         sessionStorage.setItem(key, "1");
       } catch { /* The stamp remains readable without storage. */ }
-      if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      if (document.documentElement.dataset.motion === "lite" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       animation = node.animate([
         { transform: "rotate(-15deg) scale(1.45)", opacity: .1 },
         { transform: "rotate(-8deg) scale(.93)", opacity: 1, offset: .68 },

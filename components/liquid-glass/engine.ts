@@ -2069,6 +2069,7 @@ function createEngine(): GlassEngine | null {
 
   const views = new Set<GlassView>()
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
+  const reduceMotion = () => reduced.matches || document.documentElement.dataset.motion === 'lite'
   let dead = false
 
   // Colour resolving: paint any CSS colour into a 1×1 canvas and read it back.
@@ -3078,7 +3079,7 @@ function createEngine(): GlassEngine | null {
     if (dead) return
     const dt = last ? Math.min((now - last) / 1000, 1 / 30) : 1 / 60
     last = now
-    const still = reduced.matches
+    const still = reduceMotion()
     const target = pointer.active && !still ? 1 : 0
     const before = pointer.mix
     pointer.mix += (target - pointer.mix) * Math.min(1, dt * 6)
@@ -3269,7 +3270,7 @@ function createEngine(): GlassEngine | null {
   window.addEventListener(
     'pointerdown',
     (e) => {
-      if (!PULL.on || e.button !== 0 || reduced.matches || !(e.target instanceof Node) || HANDED_ON.has(e)) return
+      if (!PULL.on || e.button !== 0 || reduceMotion() || !(e.target instanceof Node) || HANDED_ON.has(e)) return
       let held: GlassView | null = null
       let heldHost: HTMLElement | null = null
       for (const v of views) {

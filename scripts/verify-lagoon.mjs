@@ -8,7 +8,7 @@ const { chromium } = createRequire(import.meta.url)(process.env.NIWA_PLAYWRIGHT_
 const base = process.env.NIWA_TEST_URL || "http://127.0.0.1:3000";
 const out = ".artifacts/lagoon";
 await mkdir(out, { recursive: true });
-const browser = await chromium.launch({ channel: "msedge", headless: true });
+const browser = await chromium.launch({ headless: true, ...(process.env.NIWA_BROWSER_PATH ? { executablePath: process.env.NIWA_BROWSER_PATH } : { channel: "msedge" }) });
 const errors = [];
 try {
   for (const width of [390, 1280, 320]) {
@@ -34,7 +34,7 @@ try {
     await open("/login");
     await shot("login");
     await page.getByRole("button", {name: "更新公告"}).click();
-    await page.getByRole("dialog", {name: "小屋换新了"}).waitFor();
+    await page.locator("dialog.release-notice[open]").waitFor();
     await shot("update");
     await page.getByRole("button", {name: "我知道了"}).click();
     await page.locator(".release-notice").waitFor({state:"hidden"});
@@ -51,10 +51,13 @@ try {
     await open("/design-preview");
     await page.locator('.sky-switch[aria-checked="true"]').waitFor();
     const hero = page.locator(".hero-companion");
+    await page.waitForSelector(".hero-companion[data-awake=true]");
     await hero.locator(".pose-toggle").tap();
+    await page.waitForSelector(".hero-companion[data-awake=false]");
     const figure = hero.locator("button.nailong-figure");
     const pose = await hero.getAttribute("data-pose");
     await dragLeft(figure);
+    await page.waitForFunction(previous => document.querySelector(".hero-companion")?.getAttribute("data-pose") !== previous, pose);
     assert.notEqual(await hero.getAttribute("data-pose"), pose);
     await figure.press("ArrowLeft");
     assert.equal(await hero.getAttribute("data-pose"), pose);

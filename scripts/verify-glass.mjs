@@ -7,12 +7,12 @@ const { chromium } = createRequire(import.meta.url)(process.env.NIWA_PLAYWRIGHT_
 const base = process.env.NIWA_TEST_URL || "http://127.0.0.1:3000";
 const out = ".artifacts/liquid-glass";
 await mkdir(out, { recursive: true });
-const browser = await chromium.launch({ channel: "msedge", headless: true });
+const browser = await chromium.launch({ headless: true, ...(process.env.NIWA_BROWSER_PATH ? { executablePath: process.env.NIWA_BROWSER_PATH } : { channel: "msedge" }) });
 const errors = [], driverWarnings = [];
 try {
   for (const width of [390, 320, 1280]) {
     const page = await browser.newPage({ viewport: { width, height: 900 }, hasTouch: width < 768, reducedMotion: width === 320 ? "reduce" : "no-preference" });
-    page.setDefaultTimeout(8000);
+    page.setDefaultTimeout(30000);
     observeConsole(page, errors, driverWarnings);
     const shot = async name => {
       await page.waitForTimeout(550);

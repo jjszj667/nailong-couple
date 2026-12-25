@@ -165,7 +165,7 @@ export function AuroraBackgroundCanvas() {
     gl.useProgram(program);
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1, 1100 / Math.max(innerWidth, innerHeight, 1));
       const width = Math.max(1, Math.floor(window.innerWidth * dpr));
       const height = Math.max(1, Math.floor(window.innerHeight * dpr));
       if (canvas.width !== width || canvas.height !== height) {
@@ -190,8 +190,14 @@ export function AuroraBackgroundCanvas() {
       targetY = 1 - event.clientY / window.innerHeight;
     };
 
+    let lastDraw = 0;
     const render = (now: number) => {
       if (paused) return;
+      if (now - lastDraw < 1000 / 24) {
+        rafId = window.requestAnimationFrame(render);
+        return;
+      }
+      lastDraw = now;
       currentX += (targetX - currentX) * 0.05;
       currentY += (targetY - currentY) * 0.05;
 

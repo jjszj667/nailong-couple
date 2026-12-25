@@ -7,7 +7,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ path
       !path.every(segment => /^[a-zA-Z0-9_-]+$/.test(segment))) {
     return new Response(null, { status: 404 });
   }
-  const code = process.env.AMAP_SECURITY_CODE?.trim() || process.env.NEXT_PUBLIC_AMAP_SECURITY_CODE?.trim();
+  const code = process.env.AMAP_SECURITY_CODE?.trim();
   if (!code) return new Response(null, { status: 503 });
 
   const upstream = new URL("https://restapi.amap.com/");

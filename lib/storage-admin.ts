@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 export type StorageObjectInfo = {
   bucket: string;
   path: string;
+  objectId: string;
   size: number;
   createdAt: string | null;
 };
@@ -29,7 +30,7 @@ async function listFolder(bucket: string, prefix = "", depth = 0): Promise<Stora
       if (!item.id && !item.metadata) {
         result.push(...(await listFolder(bucket, path, depth + 1)));
       } else {
-        result.push({ bucket, path, size: Number(item.metadata?.size ?? 0), createdAt: item.created_at ?? null });
+        result.push({ bucket, path, objectId: item.id ?? "", size: Number(item.metadata?.size ?? 0), createdAt: item.created_at ?? null });
       }
     }
     if (items.length < 100) break;
@@ -100,7 +101,7 @@ export async function getStorageAdminData() {
     largest: [...files].sort((a, b) => b.size - a.size).slice(0, 10),
     oversized: files.filter((item) => item.size > thresholdFor(item)).sort((a, b) => b.size - a.size),
     orphans: files.filter(item => !references.has(item.bucket + "/" + item.path) &&
-      (item.bucket !== "report-images" || Boolean(item.createdAt && Date.parse(item.createdAt) < now - 86_400_000))),
+      Boolean(item.objectId && item.createdAt && Date.parse(item.createdAt) < now - 86_400_000)),
     warningMb: Number(settingRes.data?.value ?? 800),
     bucketStats: buckets.map((bucket) => {
       const matches = files.filter((item) => item.bucket === bucket);
@@ -109,15 +110,26 @@ export async function getStorageAdminData() {
   };
 }
 
-export async function deleteConfirmedOrphans() {
-  const data = await getStorageAdminData();
+// Match the exact objects shown in the confirmation screen, then recheck references.
+export async function deleteConfirmedOrphans(confirmed: Set<string>) {
+  const { orphans } = await getStorageAdminData();
   const supabase = await createClient();
+  let removed = 0;
+  let attempted = 0;
   for (const bucket of buckets) {
-    const paths = data.orphans.filter((item) => item.bucket === bucket).map((item) => item.path);
-    for (let index = 0; index < paths.length; index += 100) {
-      const { error } = await supabase.storage.from(bucket).remove(paths.slice(index, index + 100));
-      if (error) throw error;
+    const files = orphans.filter(item => item.bucket === bucket &&
+      confirmed.has(JSON.stringify([item.objectId, bucket, item.path])));
+    for (let index = 0; index < files.length; index += 40) {
+      const batch = files.slice(index, index + 40);
+      const refs = await getReferencedPaths(batch);
+      const paths = batch.filter(item => !refs.has(bucket + "/" + item.path)).map(item => item.path);
+      if (!paths.length) continue;
+      attempted += paths.length;
+      try {
+        const result = await supabase.storage.from(bucket).remove(paths);
+        if (!result.error) removed += result.data?.length ?? 0;
+      } catch { /* Report this batch as unconfirmed. */ }
     }
   }
-  return data.orphans.length;
+  return { removed, skipped: confirmed.size - attempted, failed: attempted - removed };
 }

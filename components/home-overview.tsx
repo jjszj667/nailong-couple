@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { CalendarDays, Check, ChevronRight, Heart, MapPinned, MoonStar, Soup, Sun } from "lucide-react";
-import { BirthdaySurprise } from "@/components/birthday-surprise";
 import { TextEffect } from "@/components/fx/text-effect";
 import { NailongCompanion } from "@/components/nailong-companion";
 import { GlassLink } from "@/components/glass/link";
@@ -57,7 +56,6 @@ export function HomeOverview({
   const date = new Date(today + "T12:00:00+08:00");
   const dayLabel = date.toLocaleDateString("zh-CN", { timeZone: "Asia/Shanghai", month: "long", day: "numeric", weekday: "long" }).replace("星期", "  星期");
   return <>
-    <BirthdaySurprise>
       <section className="home-hero" data-special={special}>
         <div className="home-copy">
           <Link href={calendar(today)} data-entry="home-today" data-journey={`calendar-${today}`} className="home-date">
@@ -83,7 +81,6 @@ export function HomeOverview({
         </div>
         <NailongCompanion pose={special ? "cheer" : "cuddle"} interactive autoplay priority className="hero-companion" />
       </section>
-    </BirthdaySurprise>
 
     <section className="home-summary" aria-label="今日概览">
       <Card interactive className="meal-glass">

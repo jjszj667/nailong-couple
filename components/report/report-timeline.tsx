@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { motion } from "motion/react";
 import { ExternalLink, Map, MapPin, Trash2 } from "lucide-react";
@@ -163,12 +164,13 @@ function ReportPolaroidCard({ item, index }: { item: ReportFeedItem; index: numb
 
 export function ReportTimeline({
   groups,
-  partnerName,
+  partnerName, page, pages, filter,
 }: {
+  page: number; pages: number; filter: FilterValue;
   groups: ReportDateGroup[];
   partnerName?: string | null;
 }) {
-  const [filter, setFilter] = useState<FilterValue>("all");
+  const href = (value: FilterValue, index = 1) => `/report?filter=${value}&page=${index}#reports`;
 
   const tabs: Array<{ value: FilterValue; label: string }> = [
     { value: "all", label: "全部" },
@@ -176,36 +178,22 @@ export function ReportTimeline({
     { value: "partner", label: partnerName || "TA" },
   ];
 
-  const filteredGroups = groups
-    .map((group) => ({
-      date: group.date,
-      items: group.items.filter((item) => {
-        if (filter === "mine") return item.is_mine;
-        if (filter === "partner") return !item.is_mine;
-        return true;
-      }),
-    }))
-    .filter((group) => group.items.length > 0);
-
   return (
-    <section aria-label="报备时间线">
+    <section id="reports" className="scroll-mt-24" aria-label="报备时间线">
       <div className="mb-5 flex items-center justify-between gap-3">
-        <div
-          role="tablist"
+        <nav
           aria-label="筛选报备人"
           className="inline-flex rounded-full border border-amber-200/80 bg-white/80 p-1 shadow-xs backdrop-blur-md"
         >
           {tabs.map((tab) => {
             const active = filter === tab.value;
             return (
-              <button
+              <Link
                 key={tab.value}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setFilter(tab.value)}
+                href={href(tab.value)}
+                aria-current={active ? "page" : undefined}
                 className={cn(
-                  "relative rounded-full px-4 py-1.5 text-xs font-extrabold transition-colors",
+                  "relative isolate max-w-32 truncate rounded-full px-4 py-1.5 text-xs font-extrabold transition-colors",
                   active ? "text-brown" : "text-muted hover:text-brown",
                 )}
               >
@@ -217,21 +205,21 @@ export function ReportTimeline({
                   />
                 )}
                 {tab.label}
-              </button>
+              </Link>
             );
           })}
-        </div>
+        </nav>
       </div>
 
-      {filteredGroups.length === 0 ? (
+      {groups.length === 0 ? (
         <EmptyState
           icon={MapPin}
           title="还没有报备记录"
-          description="点上方「立即拍照报备」，发第一张带位置的照片吧。"
+          description="可以切换筛选条件，或回到第一页查看。"
         />
       ) : (
         <div className="space-y-7">
-          {filteredGroups.map((group) => (
+          {groups.map((group) => (
             <div key={group.date}>
               <div className="mb-3 flex items-center gap-2">
                 <span className="h-2.5 w-2.5 rounded-full bg-nailong ring-4 ring-amber-100" />
@@ -249,6 +237,11 @@ export function ReportTimeline({
           ))}
         </div>
       )}
+      {(pages > 1 || page > 1) && <nav className="mt-6 flex justify-center gap-5 text-sm font-bold" aria-label="报备翻页">
+        {page > 1 && <Link href={href(filter, Math.min(page - 1, pages))}>上一页</Link>}
+        <span>{page > pages ? "已到末尾" : `${page} / ${pages}`}</span>
+        {page < pages && <Link href={href(filter, page + 1)}>下一页</Link>}
+      </nav>}
     </section>
   );
 }

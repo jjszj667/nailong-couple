@@ -10,7 +10,6 @@ import { loginErrorMessage } from "@/lib/login-error";
 import { getCheckinWindow } from "@/lib/checkin-windows";
 import { wgs84ToGcj02 } from "@/lib/geo";
 import { dateInShanghai } from "@/lib/life";
-import { isMissingReportSchemaError } from "@/lib/report-tags";
 import { deleteConfirmedOrphans } from "@/lib/storage-admin";
 import type {
   CheckinType,
@@ -301,7 +300,7 @@ export async function updateProfileAction(formData: FormData) {
       .eq("id", profile.id);
     if (error) throw error;
     if (uploadedAvatar && previousAvatar && previousAvatar !== uploadedAvatar) {
-      await supabase.storage.from("avatars").remove([previousAvatar]);
+      await removeImage(supabase, "avatars", previousAvatar);
     }
   } catch (error) {
     if (uploadedAvatar) {
@@ -326,7 +325,7 @@ const productSchema = z.object({
 });
 
 export async function saveProductAction(formData: FormData) {
-  const { profile } = await requireAdmin();
+  await requireAdmin();
   const parsed = productSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success)
     redirect(
@@ -344,7 +343,6 @@ export async function saveProductAction(formData: FormData) {
     redirect(target(id ? `/admin/products/${id}` : "/admin/products/new", "error", "请填写惊喜箱的真实内容。"));
   const productId = id ?? crypto.randomUUID();
   let uploadedImage: string | null = null;
-  let databaseSaved = false;
   const file = formData.get("image");
   try {
     const previousImage = await currentImage(supabase, "products", parsed.data.id);
@@ -370,39 +368,15 @@ export async function saveProductAction(formData: FormData) {
       is_hidden: formData.get("is_hidden") === "on",
       is_featured: formData.get("is_featured") === "on",
     };
-    const result = id
-      ? await supabase
-          .from("products")
-          .update(payload)
-          .eq("id", id)
-          .select("id")
-          .single()
-      : await supabase.from("products").insert({ id: productId, ...payload }).select("id").single();
-    if (result.error) throw result.error;
-    databaseSaved = true;
+    const { error } = await supabase.rpc("save_house_product", {
+      p_id: productId, p_new: !id, p_product: payload, p_surprise: surprise?.data ?? null,
+    });
+    if (error) throw error;
     if (uploadedImage && previousImage && previousImage !== uploadedImage) {
       await removeImage(supabase, "product-images", previousImage);
     }
-    if (surprise) {
-      const mysteryResult = await supabase
-        .from("product_mystery_details")
-        .upsert({
-          product_id: productId,
-          ...surprise.data,
-          updated_by: profile.id,
-        });
-      if (mysteryResult.error) throw mysteryResult.error;
-    } else {
-      const { error } = await supabase
-        .from("product_mystery_details")
-        .delete()
-        .eq("product_id", productId);
-      if (error) throw error;
-    }
   } catch (error) {
-    if (uploadedImage && !databaseSaved) {
-      await removeImage(supabase, "product-images", uploadedImage);
-    }
+    // A lost RPC response can follow a commit. Leave any uncertain file to the delayed orphan scan.
     redirect(
       target(
         id ? `/admin/products/${id}` : "/admin/products/new",
@@ -926,6 +900,9 @@ export async function saveMemoryPhotosAction(formData: FormData) {
   const files = formData
     .getAll("images")
     .filter((item): item is File => item instanceof File && item.size > 0);
+  if (files.reduce((sum, item) => sum + item.size, 0) > 4 * 1024 * 1024) {
+    redirect(target(returnTo, "error", "这组照片超过 4 MB，请分两次上传。"));
+  }
   if (files.length < 1 || files.length > 9) {
     redirect(target(returnTo, "error", "每次请选择 1～9 张生活照片。"));
   }
@@ -1355,52 +1332,36 @@ export async function updateStorageWarningAction(formData: FormData) {
 export async function cleanupOrphanStorageAction(formData: FormData) {
   await requireAdmin();
   if (formData.get("confirmation") !== "DELETE_ORPHANS") redirect(target("/admin/storage", "error", "请先确认清理操作。"));
-  let count: number;
+  let result;
   try {
-    count = await deleteConfirmedOrphans();
+    result = await deleteConfirmedOrphans(new Set(formData.getAll("candidate").map(String)));
   } catch (error) {
     redirect(target("/admin/storage", "error", errorText(error)));
   }
   revalidatePath("/admin/storage");
-  redirect(target("/admin/storage", "ok", `已清理 ${count} 个未被数据库引用的文件。`));
+  redirect(target("/admin/storage", result.failed ? "error" : "ok", `已清理 ${result.removed} 个，跳过 ${result.skipped} 个，未确认 ${result.failed} 个。`));
 }
 
 export async function cleanupExpiredTrashAction(formData: FormData) {
   await requireAdmin();
   if (formData.get("confirmation") !== "DELETE_EXPIRED_TRASH") redirect(target("/admin/storage", "error", "请先确认清理操作。"));
   const supabase = await createClient();
-  const before = new Date(Date.now() - 30 * 86_400_000).toISOString();
-  const [photosRes, placesRes, reportsRes] = await Promise.all([
-    supabase.from("memory_photos").select("id,image_url").lt("deleted_at", before),
-    supabase.from("places").select("id,image_url").lt("deleted_at", before),
-    supabase.from("couple_reports").select("id,image_url").lt("deleted_at", before),
-  ]);
-  if (photosRes.error || placesRes.error) redirect(target("/admin/storage", "error", errorText(photosRes.error ?? placesRes.error)));
-  if (reportsRes.error && !isMissingReportSchemaError(reportsRes.error)) redirect(target("/admin/storage", "error", errorText(reportsRes.error)));
-  const photos = photosRes.data ?? [];
-  const places = placesRes.data ?? [];
-  const reports = reportsRes.error ? [] : (reportsRes.data ?? []);
-  const [photoDelete, placeDelete, reportDelete] = await Promise.all([
-    photos.length ? supabase.from("memory_photos").delete().in("id", photos.map((item) => item.id)).lt("deleted_at", before).select("image_url") : Promise.resolve({ error: null, data: [] }),
-    places.length ? supabase.from("places").delete().in("id", places.map((item) => item.id)).lt("deleted_at", before).select("image_url") : Promise.resolve({ error: null, data: [] }),
-    reports.length ? supabase.from("couple_reports").delete().in("id", reports.map((item) => item.id)).lt("deleted_at", before).select("image_url") : Promise.resolve({ error: null, data: [] }),
-  ]);
-  if (photoDelete.error || placeDelete.error || reportDelete.error) redirect(target("/admin/storage", "error", errorText(photoDelete.error ?? placeDelete.error ?? reportDelete.error)));
-  const lifePaths = [...(photoDelete.data ?? []), ...(placeDelete.data ?? [])].map((item) => item.image_url).filter((value): value is string => Boolean(value));
-  const reportPaths = (reportDelete.data ?? []).map((item) => item.image_url).filter((value): value is string => Boolean(value));
-  if (lifePaths.length) {
-    const removal = await supabase.storage.from("life-images").remove(lifePaths);
-    if (removal.error || removal.data?.length !== lifePaths.length)
-      console.warn("部分过期生活照片未确认清除");
-  }
-  if (reportPaths.length) {
-    const removal = await supabase.storage.from("report-images").remove(reportPaths);
-    if (removal.error || removal.data?.length !== reportPaths.length)
-      redirect(target("/admin/storage", "error", "部分报备照片未能清除，请稍后检查孤立文件。"));
+  const { data, error } = await supabase.rpc("purge_expired_house_trash");
+  if (error || !data) redirect(target("/admin/storage", "error", "清理失败，请核对数据库迁移。"));
+  let failed = 0;
+  for (const [bucket, paths] of [["life-images", data.life], ["report-images", data.reports]] as const) {
+    for (let i = 0; i < paths.length; i += 100) {
+      const batch = paths.slice(i, i + 100);
+      try {
+        const result = await supabase.storage.from(bucket).remove(batch);
+        failed += batch.length - (result.data?.length ?? 0);
+      } catch { failed += batch.length; }
+    }
   }
   revalidatePath("/admin/storage");
   revalidatePath("/profile/recently-deleted");
-  redirect(target("/admin/storage", "ok", `已永久清理 ${(photoDelete.data?.length ?? 0) + (placeDelete.data?.length ?? 0) + (reportDelete.data?.length ?? 0)} 条超过 30 天的回收站记录。`));
+  redirect(target("/admin/storage", failed ? "error" : "ok",
+    `已清理 ${data.count} 条过期记录。` + (failed ? `${failed} 个文件未确认删除，请稍后复查孤立文件。` : "")));
 }
 
 export async function restoreDeletedItemAction(formData: FormData) {
@@ -1578,7 +1539,7 @@ export async function submitReportAction(
       message:
         reward > 0
           ? `报备成功！获得 +${reward} 枚奶龙币`
-          : "报备成功！今日报备奖励已满",
+          : profile.role === "admin" ? "报备成功，管理员不参与奖励。" : "报备成功！今日报备奖励已满",
     };
   } catch (error) {
     return { ok: false, message: errorText(error) };

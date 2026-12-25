@@ -53,23 +53,25 @@ export async function signedReportImages<T extends { image_url: string }>(
   }));
 }
 
+export const REPORT_PAGE_SIZE = 30;
+
 export async function getReportsData({
-  days = 14,
-}: { days?: number } = {}): Promise<ReportsPageData> {
+  days = 14, page = 1, filter = "all",
+}: { days?: number; page?: number; filter?: "mine" | "partner" | "all" } = {}): Promise<ReportsPageData> {
   const { profile } = await requireUser();
   const supabase = await createClient();
   const today = dateInShanghai();
   const since = addDays(today, -(Math.max(1, days) - 1));
 
+  let query = supabase.from("couple_reports")
+    .select("*", { count: "exact" }).is("deleted_at", null).gte("report_date", since);
+  if (filter === "mine") query = query.eq("user_id", profile.id);
+  if (filter === "partner") query = query.neq("user_id", profile.id);
+  const start = (page - 1) * REPORT_PAGE_SIZE;
   const [reportsRes, todayRewardRes, { profiles, partner }] =
     await Promise.all([
-      supabase
-        .from("couple_reports")
-        .select("*", { count: "exact" })
-        .is("deleted_at", null)
-        .gte("report_date", since)
-        .order("created_at", { ascending: false })
-        .limit(120),
+      query.order("created_at", { ascending: false }).order("id", { ascending: false })
+        .range(start, start + REPORT_PAGE_SIZE - 1),
       supabase
         .from("report_receipts")
         .select("reward")

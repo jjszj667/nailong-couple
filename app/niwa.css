@@ -126,17 +126,6 @@ a:active .soft-card,.explore-tile:active { scale: .98; }.animated-number { font-
 .calendar-grid .calendar-active { border-color: #cea329; background: #fff0bc; box-shadow: inset 0 0 0 1px #cea329; }
 .calendar-grid a > span:first-child { position: relative; z-index: 1; }
 .day-selection { position: absolute; inset: 0; border-radius: 18px; background: #ffe89b; z-index: -1; }
-.story-step { min-width: 0; }.story-scroll { margin-block: 48px; display: grid; grid-template-columns: .85fr 1.15fr; gap: 30px; }
-.story-scroll-visual { position: sticky; top: 112px; align-self: start; border-radius: 32px; padding: 36px; background: linear-gradient(150deg,#ffedb5,#ffe3d3); text-align: center; min-height: 340px; }
-.story-scroll-visual .nailong-figure { width: 230px; margin-inline: auto; }.story-scroll-visual > svg { width: 34px; color: #b98818; position: absolute; top: 28px; right: 25px; }
-.story-scroll-copy { padding-block: 30px; }.story-step { padding: 30px; margin-bottom: 18px; border: 1px solid #ecdcc1; border-radius: 28px; background: #fffdf7; }
-.story-step strong { color: #b58216; font-size: 12px; }.story-step h3 { margin-top: 12px; font-size: 25px; font-weight: 850; }.story-step p { margin-top: 12px; color: var(--muted); font-size: 14px; line-height: 1.9; }.story-step a { margin-top: 16px; }
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion:no-preference) and (min-width:768px) {
-    .story-scroll-visual .nailong-art { animation: niwa-story-pose linear both; animation-timeline: view(); animation-range: entry 0% exit 100%; }
-    .story-step { animation: niwa-story-focus linear both; animation-timeline: view(); animation-range: entry 0% cover 45%; }
-  }
-}
 .anniversary-card { position: relative; overflow: hidden; background: radial-gradient(at 80% 0,#fffbe9,transparent 75%),linear-gradient(135deg,#ffe9cf,#ffe1e8); border: 1px solid #f3d4bd; border-radius: 30px; padding: 28px; }
 .anniversary-number { font-size: clamp(40px,7vw,72px); font-weight: 900; line-height: 1.2; color: #a44960; letter-spacing: -.05em; }
 .anniversary-card[data-special-day="true"] { background: radial-gradient(at 50% 0,#fff8da,transparent 70%),linear-gradient(125deg,#ffdfb9,#ffd4df); box-shadow: 0 12px 38px #c16b7520; }
@@ -181,13 +170,10 @@ a:active .soft-card,.explore-tile:active { scale: .98; }.animated-number { font-
 @keyframes niwa-route-in { from { opacity: .15; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 @keyframes niwa-route-slide { from { opacity: 0; translate: var(--route-offset) 0; } to { opacity: 1; translate: 0 0; } }
 @keyframes niwa-coin-flight { 0% { opacity: 0; transform: translate(0,10px) scale(.6) rotate(-25deg); } 20% { opacity: 1; } 65% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--flight-x,100px),var(--flight-y,-80px)) scale(.45) rotate(160deg); } }
-@keyframes niwa-story-pose { from { transform: rotate(-4deg) scale(.95); } to { transform: rotate(5deg) scale(1.06); } }
-@keyframes niwa-story-focus { from { opacity: .5; transform: translateY(28px); } to { opacity: 1; transform: none; } }
 
 @media (max-width:767px) {
   .page-shell { width: min(100% - 28px,1180px); }.feature-dock { padding-top: 10px; }
 
-  .story-scroll { grid-template-columns: 1fr; gap: 10px; margin-block: 30px; }.story-scroll-visual { position: relative; top: auto; min-height: 230px; padding: 24px; }.story-scroll-visual .nailong-figure { width: 155px; }.story-scroll-copy { padding-block: 0; }.story-step { padding: 24px; }
   .niwa-dialog { width: calc(100% - 16px); max-width: none; margin: auto 8px max(8px,env(safe-area-inset-bottom)); border-radius: 28px; max-height: 88dvh; }
   .niwa-dialog[open] { animation-name: niwa-sheet-in; }.niwa-dialog[data-closing="true"] { animation-name: niwa-sheet-out; }
   .niwa-dialog::before { content: ''; display: block; width: 38px; height: 4px; margin: 0 auto 18px; border-radius: 9px; background: #d5c9b4; }
@@ -207,9 +193,9 @@ a:active .soft-card,.explore-tile:active { scale: .98; }.animated-number { font-
 @media (prefers-reduced-motion:reduce) {
   html:not([data-motion="full"]) *,html:not([data-motion="full"]) *::before,html:not([data-motion="full"]) *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
   html:not([data-motion="full"]) .ambient-orb,html:not([data-motion="full"]) .home-hero,html:not([data-motion="full"]) .feature-hero,html:not([data-motion="full"]) .explore-tile { transform: none !important; translate: none !important; }
-  html:not([data-motion="full"]) .is-revealed,html:not([data-motion="full"]) .story-step,html:not([data-motion="full"]) .story-scroll-visual .nailong-art,html:not([data-motion="full"]) .reward-flight,html:not([data-motion="full"]) .mood-character { animation: none !important; }
+  html:not([data-motion="full"]) .is-revealed,html:not([data-motion="full"]) .reward-flight,html:not([data-motion="full"]) .mood-character { animation: none !important; }
   html:not([data-motion="full"]) .reward-flight { display: none; }
 }
 html[data-motion="lite"] .ambient-orb,html[data-motion="lite"] .home-hero,html[data-motion="lite"] .feature-hero,html[data-motion="lite"] .explore-tile { transform: none !important; translate: none !important; }
-html[data-motion="lite"] .is-revealed,html[data-motion="lite"] .story-step,html[data-motion="lite"] .story-scroll-visual .nailong-art,html[data-motion="lite"] .reward-flight,html[data-motion="lite"] .mood-character { animation: none !important; }
+html[data-motion="lite"] .is-revealed,html[data-motion="lite"] .reward-flight,html[data-motion="lite"] .mood-character { animation: none !important; }
 html[data-motion="lite"] .reward-flight { display: none; }

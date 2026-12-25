@@ -9,7 +9,7 @@ const { chromium } = require(process.env.NIWA_PLAYWRIGHT_PATH || "playwright");
 const base = process.env.NIWA_TEST_URL || "http://127.0.0.1:3000";
 const out = path.resolve(".artifacts/niwa-20261003");
 await mkdir(out, { recursive: true });
-const browser = await chromium.launch({ channel: "msedge", headless: true });
+const browser = await chromium.launch({ headless: true, ...(process.env.NIWA_BROWSER_PATH ? { executablePath: process.env.NIWA_BROWSER_PATH } : { channel: "msedge" }) });
 const results = { driverWarnings: [], base, date: new Date().toISOString(), cases: [], browserErrors: [], limitations: ["Dev fixtures only: authenticated database writes, real wallets and orders are not exercised.", "No real-device GPU or 60fps certification."] };
 async function record(name, fn) { await fn(); results.cases.push({ name, passed: true }); console.log(`PASS ${name}`); }
 try {
@@ -72,7 +72,7 @@ try {
       assert.equal(await page.locator('.design-lab [data-wallet-target] .animated-number').getAttribute('aria-label'), '138');
       await page.getByRole("button", { name: "预览补签反馈" }).click();
       assert.equal(await page.locator('.feedback-stage').getAttribute('data-kind'), "makeup");
-      assert.equal(await page.locator('[data-wallet-target] .animated-number').getAttribute('aria-label'), '143');
+      assert.equal(await page.locator('.design-lab [data-wallet-target] .animated-number').getAttribute('aria-label'), '143');
       await page.getByRole("button", { name: "预览兑换确认" }).first().click();
       const dialog = page.getByRole("dialog", { name: "确认操作" });
       await dialog.getByRole("button", { name: "先不操作" }).click(); await dialog.waitFor({ state: "hidden" });
@@ -96,6 +96,7 @@ try {
   const page = await context.newPage();
   await page.goto(`${base}/design-preview?lab=1`, { waitUntil: "networkidle" });
   await record("reduced-motion disables parallax and reward flight", async () => {
+    await page.waitForSelector('.motion-environment[data-paused="true"]');
     assert.equal(await page.locator('.motion-environment').getAttribute('data-paused'), "true");
     await page.getByRole('button', { name: '预览准时签到反馈' }).click();
     assert.equal(await page.locator('.reward-flight').evaluate(el => getComputedStyle(el).display), "none");

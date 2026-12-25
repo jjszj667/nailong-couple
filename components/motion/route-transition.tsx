@@ -14,19 +14,14 @@ export function RouteTransition({ children }: { children: ReactNode }) {
       exit={{ "nav-forward": "niwa-forward", "nav-back": "niwa-back", default: "niwa-exit" }}
       default="none"
     >
-      {level === "lite" ? (
-        <div className="route-content">{children}</div>
-      ) : (
-        <motion.div
-          key={pathname}
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ type: "spring", stiffness: 300, damping: 26, mass: 0.75 }}
-          className="route-content"
-        >
-          {children}
-        </motion.div>
-      )}
+      <motion.div
+        initial={level === "lite" ? false : { opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={level === "lite" ? { duration: 0 } : { type: "spring", stiffness: 300, damping: 26, mass: 0.75 }}
+        className="route-content"
+      >
+        {children}
+      </motion.div>
     </ViewTransition>
   );
 }

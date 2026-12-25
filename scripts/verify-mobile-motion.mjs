@@ -9,7 +9,7 @@ const { chromium } = require(process.env.NIWA_PLAYWRIGHT_PATH || "playwright");
 const base = process.env.NIWA_TEST_URL || "http://127.0.0.1:3000";
 const out = path.resolve(".artifacts/mobile-motion-20261004");
 await mkdir(out, { recursive: true });
-const browser = await chromium.launch({ channel: "msedge", headless: true });
+const browser = await chromium.launch({ headless: true, ...(process.env.NIWA_BROWSER_PATH ? { executablePath: process.env.NIWA_BROWSER_PATH } : { channel: "msedge" }) });
 const results = { driverWarnings: [], cases: [], errors: [], limitations: ["Touch-capable Chromium emulation, not physical iOS / WeChat performance certification.", "Development fixtures only; no authenticated business writes."] };
 async function record(name, work) { await work(); results.cases.push(name); console.log(`PASS ${name}`); }
 try {
@@ -20,7 +20,7 @@ try {
     await page.goto(`${base}/design-preview?lab=1`, { waitUntil: "networkidle" });
     const hero = page.locator(".hero-companion");
     await hero.scrollIntoViewIfNeeded();
-    await page.waitForTimeout(750);
+    await page.waitForSelector(".hero-companion[data-awake=true]");
     await record(`visible first-screen character moves without hover ${width}px`, async () => {
       assert.equal(await hero.getAttribute("data-awake"), "true");
       assert.equal(await hero.getAttribute("data-pose"), "cuddle");
@@ -30,7 +30,10 @@ try {
       const first = await art.evaluate(el => getComputedStyle(el).transform);
       await page.waitForTimeout(600);
       assert.notEqual(await art.evaluate(el => getComputedStyle(el).transform), first);
-      assert.ok(await hero.locator("img").evaluate(el => el.complete && el.naturalWidth > 0));
+      await page.waitForFunction(() => {
+        const image = document.querySelector(".hero-companion img");
+        return image?.complete && image.naturalWidth > 0;
+      });
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await page.screenshot({ path: path.join(out, `arrival-${width}.png`) });
     });
@@ -86,6 +89,21 @@ try {
         assert.equal(await hero.locator(".nailong-art").evaluate(el => getComputedStyle(el).animationName), "none");
         await page.emulateMedia({ reducedMotion: "no-preference" });
         await page.waitForFunction(() => document.querySelector(".hero-companion")?.getAttribute("data-awake") === "true");
+      });
+      await record("system and saved motion preferences work together", async () => {
+        for (const saved of ["lite", "full"]) {
+          await page.evaluate(value => {
+            localStorage.setItem("niwa-motion", value);
+            window.dispatchEvent(new StorageEvent("storage", { key: "niwa-motion", newValue: value }));
+          }, saved);
+          for (const reducedMotion of ["reduce", "no-preference"]) {
+            await page.emulateMedia({ reducedMotion });
+            const expected = reducedMotion === "reduce" ? "lite" : saved;
+            await page.waitForFunction(level =>
+              document.documentElement.dataset.motion === level &&
+              document.querySelector(".hero-companion")?.dataset.awake === String(level === "full"), expected);
+          }
+        }
       });
       await page.goto(`${base}/login`, { waitUntil: "networkidle" });
       await record("mobile login retains form and visible companion", async () => {

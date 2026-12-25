@@ -1,3 +1,4 @@
+import "./life-story.css";
 import Link from "next/link";
 import { NailongCompanion } from "@/components/nailong-companion";
 import { NiwaMotif } from "@/components/ui/niwa-motif";

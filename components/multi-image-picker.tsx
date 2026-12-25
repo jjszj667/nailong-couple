@@ -59,6 +59,7 @@ export function MultiImagePicker() {
         name="images"
         type="file"
         accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
+        disabled={processing}
         multiple
         required
         className="sr-only"
@@ -79,9 +80,12 @@ export function MultiImagePicker() {
           setStatus(`正在处理 1/${files.length}…`);
           try {
             const compressed = [];
+            let remaining = 4 * 1024 * 1024;
             for (let index = 0; index < files.length; index += 1) {
               setStatus(`正在处理 ${index + 1}/${files.length}…`);
-              compressed.push(await compressImage(files[index], "memory"));
+              const image = await compressImage(files[index], "memory", Math.floor(remaining / (files.length - index)));
+              remaining -= image.file.size;
+              compressed.push(image);
             }
             const transfer = new DataTransfer();
             compressed.forEach((item) => transfer.items.add(item.file));

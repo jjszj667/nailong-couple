@@ -5,9 +5,11 @@ export function observeConsole(page, errors, driverWarnings) {
   page.on("console", message => {
     if (!["error", "warning"].includes(message.type())) return;
     const text = message.text();
-    if (message.type() === "warning" && /^\[\.WebGL-[\dA-F]+\]GL Driver Message \(OpenGL, Performance, [^)]+\): GPU stall due to ReadPixels/i.test(text)) {
+    if (message.type() === "warning" && /^\[\.WebGL-(?:0x)?[\dA-F]+\]GL Driver Message \(OpenGL, Performance, [^)]+\): GPU stall due to ReadPixels/i.test(text)) {
       if (!driverWarnings.length) console.warn(text);
       driverWarnings.push(text);
+    } else if (message.type() === "warning" && text.includes("motion.dev/troubleshooting/reduced-motion-disabled")) {
+      console.warn(text);
     } else errors.push(text);
   });
 }

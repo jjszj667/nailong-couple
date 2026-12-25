@@ -89,6 +89,7 @@ async function decodeImage(file: File) {
 export async function compressImage(
   source: File,
   purpose: ImagePurpose,
+  budget?: number,
 ): Promise<CompressedImage> {
   const normalized = await normalizeSourceImage(source);
   const config = IMAGE_COMPRESSION_CONFIG[purpose];
@@ -101,7 +102,8 @@ export async function compressImage(
   let result: Blob | null = null;
   let outputType = "image/webp";
 
-  for (let attempt = 0; attempt < 7; attempt += 1) {
+  const target = Math.min(config.targetBytes, budget ?? maxUploadBytes);
+  for (let attempt = 0; attempt < 12; attempt += 1) {
     const canvas = document.createElement("canvas");
     canvas.width = width;
     canvas.height = height;
@@ -117,7 +119,7 @@ export async function compressImage(
       result = await blobFromCanvas(canvas, outputType, quality);
     }
     if (!result) throw new Error("图片压缩失败，请换一张图片重试。");
-    if (result.size <= config.targetBytes) break;
+    if (result.size <= target) break;
 
     if (quality > 0.64) {
       quality = Math.max(0.64, quality - 0.07);
@@ -128,6 +130,7 @@ export async function compressImage(
   }
 
   if (!result) throw new Error("图片压缩失败，请换一张图片重试。");
+  if (budget && result.size > budget) throw new Error("这组照片太大了，请分两次上传。");
   if (result.size > maxUploadBytes) {
     throw new Error("图片不能超过 5MB。");
   }

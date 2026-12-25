@@ -1,5 +1,7 @@
 "use client";
 
+import "./birthday-surprise.css";
+
 import { useEffect, useState, type ReactNode } from "react";
 import { celebrate } from "@/components/glass/celebration";
 import { CakeSlice, Heart, Sparkles } from "lucide-react";

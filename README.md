@@ -64,7 +64,7 @@ proxy.ts                  Supabase 会话刷新
 需要 Node.js 20.9 或更高版本、npm，以及一个 Supabase 账号。推荐直接使用本项目锁定的依赖版本。
 
 ```bash
-npm install
+npm ci
 ```
 
 复制环境变量示例：
@@ -82,6 +82,8 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=你的-anon-key
 
 本项目不需要 `SUPABASE_SERVICE_ROLE_KEY`。不要创建 `NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY`，也不要把 service role key 放到浏览器或提交到 Git。
 
+如果启用高德地图，在本地和部署平台分别配置 `NEXT_PUBLIC_AMAP_KEY`（浏览器 JS Key）、`AMAP_SECURITY_CODE`（仅服务端使用的安全码）和 `AMAP_WEB_SERVICE_KEY`（逆地理编码）。从旧版本升级时，把安全码迁移到服务端环境变量，移除旧的 `NEXT_PUBLIC_AMAP_SECURITY_CODE` 并重新构建。如果安全码曾经发布到浏览器，请在高德控制台更换。手动填写地点无需发送坐标。
+
 ## 二、创建并初始化 Supabase
 
 1. 在 [Supabase](https://supabase.com/) 新建项目，妥善保存数据库密码。
@@ -95,8 +97,13 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=你的-anon-key
 9. 运行 `202608230001_admin_observer_mode.sql`，从数据库入口禁止管理员签到和发起兑换。已经执行过的 migration 不要重复运行或修改。
 10. 运行 `202609190001_daily_checkin_settlement.sql` 与 `202609190002_release_announcements.sql`（若尚未执行）。
 11. 运行 [`supabase/migrations/202612240001_couple_reports.sql`](supabase/migrations/202612240001_couple_reports.sql)，加入情侣报备表、私有照片存储桶 `report-images`、每日 10 金币上限奖励 RPC 与 Realtime 推送。
+12. 运行 [202612240002_report_guards.sql](supabase/migrations/202612240002_report_guards.sql)，添加报备权限和防重复奖励凭据。
+13. 运行 [202612240003_audit_fixes.sql](supabase/migrations/202612240003_audit_fixes.sql)，支持只填地名的报备，更新照片引用查询与回收站权限。
+14. 运行 [202612250001_house_maintenance.sql](supabase/migrations/202612250001_house_maintenance.sql)，收紧生活照片读取权限，添加过期回收站清理、商品与惊喜内容一起保存的数据库函数。
 
-随后执行 supabase/migrations/202612240002_report_guards.sql，并用 supabase/tests/20261224_report_rules.sql 核验权限。请在情侣设置中绑定双方账号。永久删除仅保留防止重复奖励的凭据，不保留照片、坐标或备注。
+**已有项目升级**。先备份数据库和存储文件，在测试项目按文件名顺序补齐未执行的迁移。第 13 步完成后再执行第 14 步。迁移不会主动清除现有回收站。验证通过后先迁移数据库，再发布应用。不要重复执行已经成功的迁移。
+
+请在情侣设置中绑定双方账号，关闭公开注册。用两人账号分别验证手填地点、相册和回收站。管理员报备不发币。报备永久删除后仍保留防重复奖励凭据。生活照片使用私有桶，已签发的链接可能在过期前仍然有效。头像仍在公开桶中，请勿用作私密照片。
 
 也可以使用 Supabase CLI：
 
@@ -205,8 +212,14 @@ npm run dev
 ```bash
 npm run lint
 npm run typecheck
+npm test
+npm run test:db
 npm run build
 ```
+
+`npm run test:db` 在内存 PostgreSQL 中从零执行迁移和 SQL 测试，用模拟用户检查权限、回收站保留期、奖励和商品回滚，不连接线上数据库。真实 Supabase Storage、Realtime 和网络异常仍需在测试项目验证。
+
+另开终端运行 `npm run dev`，然后执行 `npm run test:ui`。四套脚本使用本机开发预览，默认调用 Edge。使用 Chrome 或 Chromium 时，将 `NIWA_BROWSER_PATH` 设置为浏览器可执行文件的完整路径。脚本使用模拟触屏，发布前仍需在真机验证相机授权、定位、九图上传和低电量模式。
 
 生产模式本地预览：
 

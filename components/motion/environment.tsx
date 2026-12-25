@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
+import { AuroraBackground } from "@/components/fx/aurora-background";
 import { useStarrySky } from "@/components/glass/sky";
 import { useMotionLevel } from "@/components/fx/motion-preference";
 import { sceneForPath } from "@/lib/motion";
@@ -50,6 +51,7 @@ export function MotionEnvironment() {
   return (
     <div ref={node} className="motion-environment" data-scene={sceneForPath(pathname)} data-night={night} aria-hidden="true">
       <span className="night-sky" />
+      {night && level === "full" && <AuroraBackground />}
       <span className="ambient-orb orb-one" /><span className="ambient-orb orb-two" />
       <span className="sky-bubble" /><span className="sky-bubble" /><span className="sky-bubble" />
       <svg width="0" height="0" focusable="false">

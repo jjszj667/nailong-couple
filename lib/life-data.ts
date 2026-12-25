@@ -659,22 +659,26 @@ export async function getDayDetail(dateInput: string) {
 export async function getStoryData() {
   const { profile } = await requireUser();
   const supabase = await createClient();
-  const [{ relationship, partner }, eventsRes, photosRes] =
-    await Promise.all([
-      getCoupleContext(),
-      supabase
-        .from("calendar_events")
-        .select("*")
-        .eq("is_story_event", true)
-        .order("event_date"),
-      supabase.from("memory_photos").select("*").is("deleted_at", null).order("photo_date").limit(300),
-    ]);
-  const memberIds = new Set([profile.id, partner?.id].filter(Boolean));
-  const photos = await signedLifeImages(
-    ((photosRes.data ?? []) as MemoryPhoto[]).filter((photo) =>
-      memberIds.has(photo.user_id),
-    ),
-  );
+  const [{ relationship, partner }, eventsRes] = await Promise.all([
+    getCoupleContext(),
+    supabase.from("calendar_events").select("*").eq("is_story_event", true).order("event_date"),
+  ]);
+  if (eventsRes.error) throw eventsRes.error;
+  const dates = [...new Set((eventsRes.data ?? []).map(event => String(event.event_date)))];
+  const covers = new Map<string, MemoryPhoto>();
+  for (let start = 0; start < dates.length; start += 40) {
+    // Each day has at most nine active photos per person.
+    const { data, error } = await supabase.from("memory_photos").select("*")
+      .is("deleted_at", null)
+      .in("user_id", partner ? [profile.id, partner.id] : [profile.id])
+      .in("photo_date", dates.slice(start, start + 40))
+      .order("created_at", { ascending: false }).order("id");
+    if (error) throw error;
+    for (const photo of (data ?? []) as MemoryPhoto[]) {
+      if (!covers.has(photo.photo_date)) covers.set(photo.photo_date, photo);
+    }
+  }
+  const photos = await signedLifeImages([...covers.values()]);
   return {
     relationship,
     relationshipDays: relationshipDays(relationship?.start_date ?? null),

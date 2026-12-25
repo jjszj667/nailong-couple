@@ -1,9 +1,9 @@
 "use client";
 
-import { startTransition, useActionState, useCallback, useEffect, useRef, useState } from "react";
+import { startTransition, useActionState, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { AnimatePresence, motion } from "motion/react";
+import { motion } from "motion/react";
 import {
   Camera,
   Check,
@@ -35,9 +35,11 @@ type GeoState =
 export function ReportComposer({
   initialTodayReward,
   schemaMissing = false,
+  admin = false,
 }: {
   initialTodayReward: number;
   schemaMissing?: boolean;
+  admin?: boolean;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -53,6 +55,19 @@ export function ReportComposer({
   const [note, setNote] = useState("");
   const [requestId, setRequestId] = useState<string>(() => crypto.randomUUID());
   const [showFeedback, setShowFeedback] = useState(false);
+
+  const panel = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    const modal = panel.current;
+    if (!open || !modal) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    modal.showModal();
+    return () => {
+      modal.close();
+      document.body.style.overflow = previous;
+    };
+  }, [open]);
 
   const cameraEpoch = useRef(0);
   const locationEpoch = useRef(0);
@@ -251,8 +266,7 @@ export function ReportComposer({
     setShowFeedback(false);
     setRequestId(crypto.randomUUID());
     setOpen(true);
-    requestLocation();
-
+    setGeo({ status: "manual", address: "" });
   }
 
   function handleFlipCamera() {
@@ -300,7 +314,7 @@ export function ReportComposer({
         <div className="text-center sm:text-left">
           <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-100/90 px-3 py-1 text-xs font-bold text-nailong-deep">
             <Sparkles className="size-3.5" />
-            每次 +2 奶龙币 · 今日 {currentTodayReward} / 10
+            {admin ? "管理员报备不计奖励" : currentTodayReward >= 10 ? "今日奖励已满 · 10 / 10" : `每次 +2 奶龙币 · 今日 ${currentTodayReward} / 10`}
           </div>
           <p className="mt-2 text-sm text-muted">
             拍张此刻的照片带上位置，让 TA 随时放心。
@@ -329,14 +343,22 @@ export function ReportComposer({
         <div className="mt-4">
           <RewardFeedback
             kind="report"
+            admin={admin}
             amount={state.reward}
             receipt={state.receipt}
           />
         </div>
       )}
 
-      {typeof document !== "undefined" && createPortal(<AnimatePresence>
-        {open && (
+      {open && createPortal(<dialog
+        ref={panel}
+        aria-label="拍照报备"
+        className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none bg-transparent p-0 backdrop:bg-transparent"
+        onCancel={event => {
+          event.preventDefault();
+          if (!isPending) handleClose();
+        }}
+      >
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -344,9 +366,6 @@ export function ReportComposer({
             transition={{ duration: 0.22 }}
             className="fixed inset-0 z-[70] flex items-end justify-center bg-black/65 p-0 backdrop-blur-md sm:items-center sm:p-4"
             data-glass-skip=""
-            role="dialog"
-            aria-modal="true"
-            aria-label="拍照报备"
           >
             <motion.div
               initial={{ y: 48, scale: 0.96, opacity: 0 }}
@@ -395,7 +414,7 @@ export function ReportComposer({
                     )}
                     <span className="leading-5">
                       {geo.status === "locating" && "正在获取当前位置…"}
-                      {geo.status === "ready" && `已定位 · 精度约 ±${geo.accuracy}m`}
+                      {geo.status === "ready" && `将发送坐标 · 精度约 ±${geo.accuracy}m`}
                       {geo.status === "error" && geo.message}
                       {geo.status === "idle" && "等待定位…"}
                       {geo.status === "manual" && "手动填写地点，不发送坐标"}
@@ -407,7 +426,7 @@ export function ReportComposer({
                     className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/80 px-2.5 py-1 text-[11px] font-bold text-brown shadow-xs"
                   >
                     <RefreshCw className="size-3" />
-                    重新定位
+                    {geo.status === "manual" ? "使用定位" : "重新定位"}
                   </button>
                 </div>
 
@@ -422,7 +441,7 @@ export function ReportComposer({
                     value={geo.address}
                     onChange={(event) => setGeo({ status: "manual", address: event.target.value })}
                   />
-                ) : geo.status !== "ready" && (
+                ) : (
                   <button
                     type="button"
                     className="min-h-10 text-sm font-bold text-nailong-deep"
@@ -431,7 +450,7 @@ export function ReportComposer({
                       setGeo({ status: "manual", address: "" });
                     }}
                   >
-                    暂不定位，手动填写地点
+                    只发地名，不发坐标
                   </button>
                 )}
 
@@ -613,8 +632,7 @@ export function ReportComposer({
               </form>
             </motion.div>
           </motion.div>
-        )}
-      </AnimatePresence>, document.body)}
+      </dialog>, document.body)}
     </div>
   );
 }
