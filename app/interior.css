@@ -111,10 +111,10 @@ body:has(.more-dialog[open]) { overflow: hidden; }
 }
 .home-hero::after {
   content: ""; pointer-events: none; position: absolute; inset: 0; z-index: -2;
-  background: url("/nailong/lagoon.webp") center 52% / cover;
+  background: var(--day-sky) center 52% / cover;
   scale: -1 1; mask-image: linear-gradient(90deg, #000 12%, #000d 42%, #0003 78%, #0001);
 }
-body:has([data-night="true"]) .home-hero::after { background-image: url("/nailong/starlight.webp"); }
+body:has([data-night="true"]) .home-hero::after { background-image: var(--star-sky); }
 body:has([data-night="true"]) .home-hero { background-color: #e8e5ff; }
 .home-hero[data-special="true"] { background-color: #ffe5de; }
 .home-hero .home-copy { align-self: end; padding-top: 6px; }
@@ -359,7 +359,9 @@ body:has([data-night="true"]) .home-hero { background-color: #e8e5ff; }
 }
 .app-world .checkin-stats > .soft-card { padding: 16px var(--inset); }
 .checkin-stats p:first-child { font-size: 14px; }
-.checkin-rule { font-size: 14px; margin: 0 0 12px 4px; color: var(--muted); }
+.meal-makeup summary { list-style: none; min-height: 44px; }
+.meal-makeup summary::-webkit-details-marker { display: none; }
+.meal-makeup[open] summary > span:last-child svg { rotate: 180deg; }
 .meal-grid { gap: var(--space); }
 .meal-grid .soft-card { min-width: 0; }
 .meal-grid :is(.soft-card,.upload-zone,.upload-zone > div) { overflow-wrap: anywhere; }

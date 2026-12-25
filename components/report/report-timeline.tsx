@@ -164,9 +164,9 @@ function ReportPolaroidCard({ item, index }: { item: ReportFeedItem; index: numb
 
 export function ReportTimeline({
   groups,
-  partnerName, page, pages, filter,
+  partnerName, page, pages, filter, count,
 }: {
-  page: number; pages: number; filter: FilterValue;
+  page: number; pages: number; filter: FilterValue; count: number;
   groups: ReportDateGroup[];
   partnerName?: string | null;
 }) {
@@ -180,7 +180,7 @@ export function ReportTimeline({
 
   return (
     <section id="reports" className="scroll-mt-24" aria-label="报备时间线">
-      <div className="mb-5 flex items-center justify-between gap-3">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
         <nav
           aria-label="筛选报备人"
           className="inline-flex rounded-full border border-amber-200/80 bg-white/80 p-1 shadow-xs backdrop-blur-md"
@@ -209,6 +209,7 @@ export function ReportTimeline({
             );
           })}
         </nav>
+        <p className="text-xs font-semibold text-muted" aria-live="polite">近 14 天 · {count} 条</p>
       </div>
 
       {groups.length === 0 ? (

@@ -3,7 +3,7 @@ import { InViewItem, InViewStagger } from "@/components/fx/in-view-stagger";
 import { TextEffect } from "@/components/fx/text-effect";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowRight, Gift, ShoppingBag } from "lucide-react";
+import { ArrowRight, Gift, Heart, ReceiptText, ShoppingBag } from "lucide-react";
 import { getShopData } from "@/lib/data";
 import { requireUser } from "@/lib/auth";
 import { getPublicImageUrl } from "@/lib/utils";
@@ -30,6 +30,14 @@ export default async function ShopPage({
     <main data-feature="shop" className="page-shell feature-page py-7 sm:py-10">
       <FeatureHero feature="shop"><h1><TextEffect preset="blur">快乐商店</TextEffect></h1><div className="shop-balance">可用 <Coin value={balance} /></div></FeatureHero>
       <Flash error={flash.error} />
+      <nav className="mb-5 grid grid-cols-2 gap-3 text-sm font-bold" aria-label="我的兑换与愿望">
+        <Link href="/orders" className="soft-card flex min-h-12 items-center justify-center gap-2">
+          <ReceiptText size={18} />我的兑换与惊喜
+        </Link>
+        <Link href="/wishes" className="soft-card flex min-h-12 items-center justify-center gap-2">
+          <Heart size={18} />愿望清单
+        </Link>
+      </nav>
       {data.products.length ? (
         <InViewStagger className="shop-grid grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {data.products.map((product) => {

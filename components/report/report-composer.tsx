@@ -34,11 +34,9 @@ type GeoState =
 
 export function ReportComposer({
   initialTodayReward,
-  schemaMissing = false,
   admin = false,
 }: {
   initialTodayReward: number;
-  schemaMissing?: boolean;
   admin?: boolean;
 }) {
   const router = useRouter();
@@ -305,7 +303,7 @@ export function ReportComposer({
   }
 
   const hasLocation = geo.status === "ready" || (geo.status === "manual" && geo.address.trim().length > 0);
-  const canSubmit = Boolean(photoFile && hasLocation && !compressing && !isPending && !schemaMissing);
+  const canSubmit = Boolean(photoFile && hasLocation && !compressing && !isPending);
   const currentTodayReward = state?.ok && state.todayTotal !== undefined ? state.todayTotal : initialTodayReward;
 
   return (
@@ -317,7 +315,7 @@ export function ReportComposer({
             {admin ? "管理员报备不计奖励" : currentTodayReward >= 10 ? "今日奖励已满 · 10 / 10" : `每次 +2 奶龙币 · 今日 ${currentTodayReward} / 10`}
           </div>
           <p className="mt-2 text-sm text-muted">
-            拍张此刻的照片带上位置，让 TA 随时放心。
+            拍张照片，定位或手动填写地点。
           </p>
         </div>
 
@@ -605,12 +603,6 @@ export function ReportComposer({
                 {state && !state.ok && (
                   <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-semibold text-red-700">
                     {state.message}
-                  </p>
-                )}
-
-                {schemaMissing && (
-                  <p role="alert" className="rounded-2xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-900">
-                    报备功能暂不可用，请稍后再试。
                   </p>
                 )}
 

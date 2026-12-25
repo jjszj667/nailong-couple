@@ -1,10 +1,9 @@
-import { NailongCompanion } from "@/components/nailong-companion";
 import { FeatureHero } from "@/components/feature-hero";
 import { BorderTrail } from "@/components/fx/border-trail";
 import { InViewItem, InViewStagger } from "@/components/fx/in-view-stagger";
 import { TextEffect } from "@/components/fx/text-effect";
 import { AnimatedNumber } from "@/components/motion/animated-number";
-import { Camera, Check, Gift, Info, LockKeyhole, Moon, Plus, Sun } from "lucide-react";
+import { Camera, Check, ChevronDown, Moon, Plus, Sun } from "lucide-react";
 import { submitCheckinAction } from "@/app/actions";
 import { getAdminPartnerCheckinData, getCheckinPageData } from "@/lib/data";
 import { requireUser } from "@/lib/auth";
@@ -163,10 +162,21 @@ export default async function CheckinPage({ searchParams }: { searchParams: Prom
   const accountStart = dateInShanghai(new Date(data.profile.created_at));
   const todayValid = completedByNormal(data.todayCheckins.map((item) => item.checkin_kind));
   const missedStreak = todayValid ? 0 : (data.settlementState?.consecutive_missed ?? 0);
+  const now = new Date();
   const meals = [
-    { type: "lunch", checkin: data.todayCheckins.find((item) => item.type === "lunch"), reward: value("lunch_reward"), icon: Sun, window: getCheckinWindow("lunch") },
-    { type: "dinner", checkin: data.todayCheckins.find((item) => item.type === "dinner"), reward: value("dinner_reward"), icon: Moon, window: getCheckinWindow("dinner") },
+    { type: "lunch", checkin: data.todayCheckins.find((item) => item.type === "lunch"), reward: value("lunch_reward"), icon: Sun, window: getCheckinWindow("lunch", now) },
+    { type: "dinner", checkin: data.todayCheckins.find((item) => item.type === "dinner"), reward: value("dinner_reward"), icon: Moon, window: getCheckinWindow("dinner", now) },
   ] as const;
+  function priority(meal: typeof meals[number]) {
+    if (meal.checkin) return 3;
+    if (meal.window.isOpen) return 0;
+    return meal.window.isMakeup ? 1 : 2;
+  }
+  const orderedMeals = [...meals].sort((a, b) => priority(a) - priority(b));
+  const settlements = new Map(data.dailyResults.map(day => [day.checkin_date, day]));
+  const historyDates = Array.from(new Set([
+    ...settlements.keys(), ...data.checkins.map(item => item.checkin_date),
+  ])).sort().reverse();
 
   return (
     <main data-feature="checkin" className="page-shell feature-page py-7 sm:py-10">
@@ -176,88 +186,125 @@ export default async function CheckinPage({ searchParams }: { searchParams: Prom
       </FeatureHero>
       <Flash {...flash} />
 
-      <section className="checkin-stats">
-        <Card className="py-4"><p className="text-xs text-muted">今日获得</p><Coin value={data.todayIncome} className="mt-2 text-xl" /></Card>
-        <Card className="py-4"><p className="text-xs text-muted">今日状态</p><p className="mt-2 text-xl font-black text-brown">{todayValid ? "已完成" : data.dailyResults.some((item) => item.checkin_date === data.today) ? "缺卡" : "待结算"}</p></Card>
-        <Card className="py-4"><p className="text-xs text-muted">当前连续缺卡</p><p className="mt-2 text-xl font-black text-brown"><AnimatedNumber value={missedStreak} /> 天</p></Card>
-      </section>
-
-      <p className="checkin-rule">一餐准时签到即算完成，补签不计入有效签到。</p>
-      <section className="meal-grid grid gap-5 lg:grid-cols-2">
-        {meals.map(({ type, checkin, reward, icon: Icon, window }) => (
-          <Card key={type} data-meal={type} className={checkin ? "border-green-200 bg-green-50/80" : "overflow-hidden"}>
-            <div className="mb-4 flex items-center justify-between">
-              <div className="flex min-w-0 items-center gap-3"><span className={`flex size-11 shrink-0 items-center justify-center rounded-2xl ${checkin ? "bg-green-600 text-white" : "bg-amber-100 text-nailong-deep"}`}><Icon className="size-5" /></span><div className="min-w-0"><h2 className="text-lg font-black text-brown">{type === "lunch" ? "午餐" : "晚餐"}</h2><p className="text-xs font-semibold leading-5 text-nailong-deep">{window.timeLabel} · {window.isMakeup && !checkin ? `补签 +${makeupReward(reward, todayMakeups)}` : `准时奖励 +${reward}`}</p></div></div>
-              {checkin && <span className="flex shrink-0 items-center gap-1 rounded-full bg-white px-3 py-1 text-xs font-bold text-green-700"><Check className="size-3.5" />{checkin.checkin_kind === "makeup" ? "已补签" : "已完成"}</span>}
-            </div>
-            {checkin ? (
-              <div className="flex min-h-36 py-5 flex-col items-center justify-center rounded-3xl bg-white/65 px-5 text-center"><NailongCompanion pose="celebrate" className="size-28" /><p className="mt-4 font-bold text-brown">这一餐已经好好记录啦</p><p className="mt-1 text-sm text-muted">{checkin.checkin_kind === "makeup" ? `本次为补签，获得 ${checkin.reward_amount} 枚奶龙币；不算有效签到。` : `本次为准时签到，获得 ${checkin.reward_amount} 枚奶龙币。`}</p></div>
-            ) : window.isBeforeWindow ? (
-              <div className="flex min-h-36 py-5 flex-col items-center justify-center rounded-3xl border border-dashed border-amber-200 bg-amber-50/70 px-6 text-center">
-                <span className="flex size-14 items-center justify-center rounded-3xl bg-white text-nailong-deep shadow-sm"><LockKeyhole className="size-6" /></span>
-                <p className="mt-4 font-bold text-brown">签到时间还没到</p>
-                <p className="mt-2 text-sm leading-6 text-muted">到点刷新即可签到。</p>
+      <section className="meal-grid grid items-start lg:grid-cols-2" aria-label="签到与结算">
+        {orderedMeals.map(({ type, checkin, reward, icon: Icon, window }) => {
+          const label = type === "lunch" ? "午餐" : "晚餐";
+          const heading = (
+            <span className="flex min-w-0 items-center gap-3">
+              <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-amber-100 text-nailong-deep">
+                <Icon size={20} />
+              </span>
+              <span className="grid gap-0.5">
+                <strong className="text-base">{label}</strong>
+                <span className="text-xs font-medium text-muted">{window.timeLabel}</span>
+              </span>
+            </span>
+          );
+          const upload = !checkin && !window.isBeforeWindow && (
+            <form className="mt-4" action={submitCheckinAction}>
+              <input type="hidden" name="type" value={type} />
+              <input type="hidden" name="request_id" value={crypto.randomUUID()} />
+              {window.isMakeup && (
+                <p className="mb-3 text-sm text-muted">当天第二次补签无奖励，补签不计入有效签到。</p>
+              )}
+              <ImagePicker required purpose="checkin" label={`上传${window.shortLabel.slice(0, 2)}照片`} />
+              <div className="relative mt-4 overflow-hidden rounded-full">
+                <BorderTrail size={68} duration={3.4} />
+                <SubmitButton className="w-full" pendingText="正在保存照片和奖励…">{window.isMakeup ? `补签${label}` : `完成${window.shortLabel}`}</SubmitButton>
               </div>
-            ) : (
-              <form action={submitCheckinAction}>
-                <input type="hidden" name="type" value={type} />
-                <input type="hidden" name="request_id" value={crypto.randomUUID()} />
-                {window.isMakeup && (
-                  <div className="mb-4 flex gap-2.5 rounded-2xl border border-orange-200 bg-orange-50 p-3 text-sm leading-6 text-brown">
-                    <Info className="mt-0.5 size-4 shrink-0 text-orange" />
-                    <p><strong>当前为补签，预计奖励 {makeupReward(reward, todayMakeups)} 枚奶龙币。</strong> 当天第二次补签奖励为 0；补签不算有效签到。</p>
-                  </div>
-                )}
-                <ImagePicker required purpose="checkin" label={`上传${window.shortLabel.slice(0, 2)}照片`} />
-                <div className="relative mt-4 overflow-hidden rounded-full">
-                  <BorderTrail size={68} duration={3.4} />
-                  <SubmitButton className="w-full" pendingText="正在保存照片和奖励…">{window.isMakeup ? `补签${window.shortLabel}` : `完成${window.shortLabel}`}</SubmitButton>
+            </form>
+          );
+          return (
+            <Card key={type} data-meal={type}
+              className={window.isOpen && !checkin ? "overflow-hidden lg:row-span-3" : "overflow-hidden"}>
+              {checkin ? (
+                <div className="flex items-center justify-between gap-2">
+                  {heading}
+                  <span className="flex items-center gap-1 text-sm font-bold text-green-700">
+                    <Check size={16} />{checkin.checkin_kind === "makeup" ? "已补签" : "已完成"} +{checkin.reward_amount}
+                  </span>
                 </div>
-              </form>
-            )}
-          </Card>
-        ))}
-      </section>
-
-      <Card className="settlement-notice mt-5">
-        <div className="flex gap-3"><Gift className="mt-0.5 size-5 shrink-0 text-orange" /><div><h2 className="font-bold text-brown">每日结算规则</h2><p className="mt-1 text-sm leading-6 text-muted">任意一餐准时签到，今天就算完成；两餐都准时可再获得奖励 +{value("daily_complete_reward")}。两餐都未准时则为缺卡：连续第 1 天不扣，第 2 天扣 3 枚，第 3 天扣 4 枚，此后每天最多扣 5 枚；余额不足只扣现有余额。</p></div></div>
-      </Card>
-      {accountStart <= yesterday && <Card className="mt-6">
-        <details className="journal-details"><summary>补签之前的日期 <Plus size={18} /></summary>
-        <p className="mt-1 text-sm leading-6 text-muted">只能补签账户创建后的日期。历史补签按当日第一次半额、第二次零奖励处理，不改变已结算的缺卡和扣币。</p>
-        <form action={submitCheckinAction} className="mt-4 grid gap-4 sm:grid-cols-2">
-          <input type="hidden" name="request_id" value={crypto.randomUUID()} />
-          <label className="text-sm font-semibold text-brown">补签日期
-            <input className="field mt-2" type="date" name="checkin_date" min={accountStart} max={yesterday} defaultValue={yesterday} required />
-          </label>
-          <label className="text-sm font-semibold text-brown">餐次
-            <select className="field mt-2" name="type"><option value="lunch">午间</option><option value="dinner">晚间</option></select>
-          </label>
-          <div className="sm:col-span-2"><ImagePicker required purpose="checkin" label="上传补签照片" /></div>
-          <SubmitButton className="sm:col-span-2" pendingText="正在保存补签…">提交历史补签</SubmitButton>
-        </form></details>
-      </Card>}
-      <section className="mt-8">
-        <h2 className="mb-3 text-xl font-black text-brown">最近结算记录</h2>
-        {data.dailyResults.length ? <Card className="divide-y divide-line p-2">
-          {data.dailyResults.map((item) => <div key={item.checkin_date} className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
-            <div><p className="font-bold text-brown">{formatDate(item.checkin_date)} · {item.status === "completed" ? "已完成" : "缺卡"}</p>
-              <p className="mt-1 text-xs text-muted">连续缺卡 {item.consecutive_missed} 天；{item.planned_deduction ? `应扣 ${item.planned_deduction} 枚，实际扣 ${item.actual_deduction} 枚` : "本日不扣币"}</p></div>
-            <span className={item.actual_deduction ? "font-bold text-orange" : "text-muted"}>{item.actual_deduction ? `−${item.actual_deduction}` : "0"}</span>
-          </div>)}
-        </Card> : <EmptyState title="还没有已结算的日期" description="每天晚间签到窗口结束后会结算。" size="sm" />}
-      </section>
-      <section className="mt-8">
-        <h2 className="mb-3 text-xl font-black text-brown">最近签到与补签</h2>
-        <Card className="divide-y divide-line p-2">
-          {data.todayCheckins.concat(data.checkins.filter((item) => item.checkin_date !== data.today).slice(0, 20)).map((item) =>
-            <div key={item.id} className="flex flex-wrap justify-between gap-2 p-3 text-sm">
-              <span className="font-semibold text-brown">{formatDate(item.checkin_date)} · {item.type === "lunch" ? "午间" : "晚间"} · {item.checkin_kind === "normal" ? "准时签到" : "补签"}</span>
-              <span className="font-bold text-nailong-deep">+{item.reward_amount} 枚</span>
-            </div>) }
-          {!data.checkins.length && <EmptyState icon={Camera} title="第一餐，等你来记录" description="准时签到和补签都会保留，奖励以实际流水为准。" size="sm" />}
+              ) : window.isMakeup ? (
+                <details className="meal-makeup">
+                  <summary className="flex cursor-pointer items-center justify-between gap-2">
+                    {heading}
+                    <span className="flex items-center gap-1 text-sm font-bold text-nailong-deep">
+                      补签 +{makeupReward(reward, todayMakeups)} <ChevronDown size={16} />
+                    </span>
+                  </summary>
+                  {upload}
+                </details>
+              ) : (
+                <>
+                  <div className="flex items-center justify-between gap-2">
+                    {heading}
+                    <span className="text-sm font-bold text-nailong-deep">
+                      {window.isOpen ? `准时签到 +${reward}` : "到点刷新签到"}
+                    </span>
+                  </div>
+                  {upload}
+                </>
+              )}
+            </Card>
+          );
+        })}
+        <Card className="py-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <strong>{todayValid ? "今日已完成" : data.dailyResults.some(day => day.checkin_date === data.today) ? "今日缺卡" : "今日待结算"}</strong>
+            {missedStreak > 0 && <span className="text-muted">连续缺卡 {missedStreak} 天</span>}
+            <span className="flex items-center gap-1">今日获得 <Coin value={data.todayIncome} /></span>
+          </div>
+          <details className="journal-details mt-3 border-t border-line pt-2">
+            <summary>签到与结算规则 <ChevronDown size={18} /></summary>
+            <p className="mt-2 text-sm leading-6 text-muted">
+              一餐准时签到即算完成，两餐都准时再奖励 {value("daily_complete_reward")} 枚。补签不计入有效签到。
+              连续缺卡第 1 天不扣，第 2 天扣 3 枚，第 3 天扣 4 枚，此后每天最多扣 5 枚，余额不足只扣现有余额。
+            </p>
+          </details>
         </Card>
+        {accountStart <= yesterday && <Card className="py-3">
+          <details className="journal-details"><summary>补签之前的日期 <Plus size={18} /></summary>
+          <p className="mt-1 text-sm leading-6 text-muted">只能补签账户创建后的日期。历史补签按当日第一次半额、第二次零奖励处理，不改变已结算的缺卡和扣币。</p>
+          <form action={submitCheckinAction} className="mt-4 grid gap-4 sm:grid-cols-2">
+            <input type="hidden" name="request_id" value={crypto.randomUUID()} />
+            <label className="text-sm font-semibold text-brown">补签日期
+              <input className="field mt-2" type="date" name="checkin_date" min={accountStart} max={yesterday} defaultValue={yesterday} required />
+            </label>
+            <label className="text-sm font-semibold text-brown">餐次
+              <select className="field mt-2" name="type"><option value="lunch">午间</option><option value="dinner">晚间</option></select>
+            </label>
+            <div className="sm:col-span-2"><ImagePicker required purpose="checkin" label="上传补签照片" /></div>
+            <SubmitButton className="sm:col-span-2" pendingText="正在保存补签…">提交历史补签</SubmitButton>
+          </form></details>
+        </Card>}
       </section>
+      <Card className="mt-4">
+        <details className="journal-details">
+          <summary>近期签到与结算记录 <ChevronDown size={18} /></summary>
+          <div className="mt-3 divide-y divide-line text-sm">
+            {historyDates.map(date => {
+              const day = settlements.get(date);
+              return (
+                <div key={date} className="space-y-1.5 py-3">
+                  <div className="flex flex-wrap justify-between gap-2 font-bold">
+                    <span>{formatDate(date)}</span>
+                    {day && <span>{day.status === "completed" ? "已完成" : `缺卡 · 连续 ${day.consecutive_missed} 天`}</span>}
+                  </div>
+                  {data.checkins.filter(item => item.checkin_date === date).map(item => (
+                    <p key={item.id} className="flex justify-between text-muted">
+                      <span>{item.type === "lunch" ? "午餐" : "晚餐"} · {item.checkin_kind === "normal" ? "准时签到" : "补签"}</span>
+                      <span>+{item.reward_amount} 枚</span>
+                    </p>
+                  ))}
+                  {day && <p className="text-xs text-muted">{day.planned_deduction
+                    ? `应扣 ${day.planned_deduction} 枚，实际扣 ${day.actual_deduction} 枚` : "本日不扣币"}</p>}
+                </div>
+              );
+            })}
+            {!historyDates.length && <p className="text-muted">还没有签到或结算记录。</p>}
+          </div>
+        </details>
+      </Card>
     </main>
   );
 }

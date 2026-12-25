@@ -29,10 +29,9 @@ export default async function WalletPage() {
         </Card>
         <Card>
           <p className="text-xs text-muted">可用余额</p>
-          <Coin
-            value={wallet?.available_balance ?? 0}
-            className="mt-2 text-2xl"
-          />
+          <span data-arrival="wallet-available" className="inline-block">
+            <Coin value={wallet?.available_balance ?? 0} className="mt-2 text-2xl" />
+          </span>
         </Card>
         <Card>
           <p className="text-xs text-muted">冻结余额</p>

@@ -13,14 +13,19 @@
   --lens: #ffffff6b;
   --drop: var(--rim), 0 3px 8px #354b701c;
 }
-.motion-environment, .night-sky {
-  background: #96d5ff url("/nailong/lagoon.webp") center / cover no-repeat;
+/* Share the active sky with the home banner. Only resolve night artwork on demand. */
+:root {
+  --day-sky: url("/nailong/lagoon.webp");
+  --star-sky: url("/nailong/starlight.webp");
 }
+.motion-environment { background: #96d5ff var(--day-sky) center / cover no-repeat; }
 .night-sky {
-  position: absolute; inset: 0; background-image: url("/nailong/starlight.webp");
-  opacity: 0; transition: opacity .85s ease;
+  position: absolute; inset: 0; background: center / cover no-repeat;
+  opacity: 0; transition: opacity .85s ease, background-image 0s .85s allow-discrete;
 }
-.motion-environment[data-night="true"] .night-sky { opacity: 1; }
+.motion-environment[data-night="true"] .night-sky {
+  background-image: var(--star-sky); opacity: 1; transition-delay: 0s;
+}
 body:has(.motion-environment[data-night="true"]) {
   --pane: #f5f5ffdb;
   --lens: #e0eaffab;
@@ -46,8 +51,10 @@ body:has(.app-world) .motion-environment::after {
 .sky-bubble:last-of-type { top: 79%; left: 11%; width: 30px; animation-delay: -6s; }
 @keyframes buoy { to { transform: translate3d(11px,-38px,0) rotate(-22deg); } }
 @media (orientation: portrait) {
-  .motion-environment { background-image: url("/nailong/lagoon-portrait.webp"); }
-  .night-sky { background-image: url("/nailong/starlight-portrait.webp"); }
+  :root {
+    --day-sky: url("/nailong/lagoon-portrait.webp");
+    --star-sky: url("/nailong/starlight-portrait.webp");
+  }
   .sky-bubble { left: 12%; top: 25%; }
 }
 .entry-glass, .home-hero, .feature-hero, .explore-tile, .story-scroll-visual,

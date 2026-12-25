@@ -2,7 +2,7 @@ import Link from "next/link";
 import {
   ArrowRight,
   Camera,
-  Check,
+  ChevronDown,
   ClipboardCheck,
   Coins,
   Flame,
@@ -41,13 +41,14 @@ export default async function AdminPage() {
   return (
     <div>
       <div className="mb-5">
-        <p className="text-xs font-bold text-nailong-deep">COUPLE CONSOLE</p>
-        <h2 className="mt-1 text-2xl font-black text-brown">她今天怎么样</h2>
-        <p className="mt-1 text-sm text-muted">
-          {data.user
-            ? `先看看 ${data.user.nickname} 今天留下的生活片段，再处理后台事项。`
-            : "请先在关系设置中选择另一位成员。"}
-        </p>
+        <h2 className="text-xl font-black text-brown">{data.user ? `${data.user.nickname}的今天` : "今日概览"}</h2>
+        {!data.user && <p className="mt-2 text-sm text-muted">请先在关系设置中选择另一位成员。</p>}
+        {data.user && (data.actionOrders.length > 0 || (data.mood && !data.response)) && (
+          <div className="mt-3 flex flex-wrap gap-2 text-sm font-bold">
+            {data.actionOrders.length > 0 && <Link className="pill-button" href="/admin/orders">处理兑换 <ArrowRight size={16} /></Link>}
+            {data.mood && !data.response && <Link className="pill-button" href="/admin/moods">回应心情 <Heart size={16} /></Link>}
+          </div>
+        )}
       </div>
 
       {data.user && (
@@ -202,19 +203,17 @@ export default async function AdminPage() {
         </>
       )}
 
-      <div className="mb-3 mt-8 flex items-center gap-2">
-        <Check className="size-5 text-green-700" />
-        <h2 className="font-black text-brown">管理概览</h2>
-      </div>
-      <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        {stats.map(([Icon, label, value]) => (
-          <Card key={label} className="p-4">
-            <Icon className="size-5 text-nailong-deep" />
-            <p className="mt-3 text-xs text-muted">{label}</p>
-            <p className="mt-1 text-xl font-black text-brown">{value}</p>
-          </Card>
-        ))}
-      </section>
+      <details className="journal-details soft-card mt-6 px-4 py-2">
+        <summary>签到与兑换统计 <ChevronDown /></summary>
+        <dl className="grid grid-cols-2 gap-4 py-4 xl:grid-cols-4">
+          {stats.map(([Icon, label, value]) => (
+            <div key={label}>
+              <dt className="flex items-center gap-1 text-xs text-muted"><Icon size={15} />{label}</dt>
+              <dd className="mt-1 text-xl font-black text-brown">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </details>
 
       <section className="mt-7 grid gap-6 xl:grid-cols-2">
         <div>

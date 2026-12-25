@@ -31,13 +31,19 @@ const categories = [
 export default async function MemoriesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ date?: string; category?: string; ok?: string; error?: string }>;
+  searchParams: Promise<{ date?: string; category?: string; cursor?: string; ok?: string; error?: string }>;
 }) {
   const query = await searchParams;
   const requested = query.category === "life" ? "daily" : query.category;
   const category = categories.find(([value]) => value === requested)?.[0] ?? "all";
   const today = dateInShanghai();
-  const data = await getMemoriesData(query.date, category);
+  const data = await getMemoriesData(query.date, category, query.cursor);
+  function albumHref(filter: string, cursor?: string) {
+    const params = new URLSearchParams({ category: filter });
+    if (query.date) params.set("date", query.date);
+    if (cursor) params.set("cursor", cursor);
+    return `/memories?${params}#album`;
+  }
   const months = Array.from(
     new Set(data.items.map((item) => item.date.slice(0, 7))),
   ).map((month) => {
@@ -87,11 +93,11 @@ export default async function MemoriesPage({
       </FeatureHero>
       <Flash ok={query.ok} error={query.error} />
 
-      <div className="album-filters mb-4 flex gap-2 overflow-x-auto">
+      <div id="album" className="album-filters scroll-mt-24 mb-4 flex gap-2 overflow-x-auto">
         {categories.map(([value, label]) => (
           <Link
             key={value} aria-current={category === value ? "page" : undefined}
-            href={`/memories?category=${value}${query.date ? `&date=${query.date}` : ""}`}
+            href={albumHref(value)} prefetch={false}
             className={`shrink-0 rounded-full px-4 py-2 text-sm font-bold ${category === value ? "bg-brown text-white" : "bg-white text-muted"}`}
           >
             {label}
@@ -106,10 +112,16 @@ export default async function MemoriesPage({
       </form>
 
       {data.items.length ? (
-        <MorphingAlbum months={months} />
+        <MorphingAlbum key={query.cursor ?? "first"} months={months} />
       ) : (
-        <EmptyState title={query.date || category !== "all" ? "没有符合条件的照片" : "还没有照片"}
-          action={query.date || category !== "all" ? <Link href="/memories" className="pill-button">查看全部照片</Link> : undefined} />
+        <EmptyState title={query.cursor || query.date || category !== "all" ? "没有符合条件的照片" : "还没有照片"}
+          action={query.cursor || query.date || category !== "all" ? <Link href="/memories" className="pill-button">查看全部照片</Link> : undefined} />
+      )}
+      {(data.previous || data.next) && (
+        <nav aria-label="相册翻页" className="mt-6 flex items-center justify-center gap-4 text-sm font-bold">
+          {data.previous && <Link prefetch={false} className="pill-button" href={albumHref(category, data.previous)}>上一页</Link>}
+          {data.next && <Link prefetch={false} className="pill-button" href={albumHref(category, data.next)}>下一页</Link>}
+        </nav>
       )}
     </main>
   );

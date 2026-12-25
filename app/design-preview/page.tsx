@@ -21,7 +21,7 @@ export default async function DesignPreview({ searchParams }: { searchParams: Pr
         <main className="page-shell home-page">
           <HomeOverview nickname="JJ" today="2026-10-03" admin={false} days={365}
             event={{ title: "第一次旅行", occurrence: "2026-10-08", daysAway: 5 }}
-            extra={0} otherToday={0} total={128} income={10} meals={[{ done: true }, { done: false }]} />
+            extra={0} otherToday={0} balance={128} income={10} meals={[{ done: true }, { done: false }]} />
           {lab === "1" ? <section className="mt-10">
           <p className="mb-4 text-xs text-muted">开发预览 · 使用示例数据</p>
           <DesignLab />

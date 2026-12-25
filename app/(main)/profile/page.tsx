@@ -5,15 +5,10 @@ import { NailongCompanion } from "@/components/nailong-companion";
 import Link from "next/link";
 import {
   Award,
-  CalendarDays,
   Camera,
   ChevronRight,
   Coins,
-  Footprints,
-  Heart,
-  ImageIcon,
   LogOut,
-  NotebookPen,
   ReceiptText,
   ShieldCheck,
   Sparkles,
@@ -25,7 +20,6 @@ import type { LucideIcon } from "lucide-react";
 import { logoutAction, updateProfileAction } from "@/app/actions";
 import { getProfileData } from "@/lib/data";
 import { getProfileLifeData } from "@/lib/life-data";
-import { dateInShanghai } from "@/lib/life";
 import { Card } from "@/components/ui/card";
 import { Coin } from "@/components/ui/coin";
 import { Flash } from "@/components/ui/flash";
@@ -40,16 +34,7 @@ const groups = [
     title: "我的小屋",
     items: [
       ["/wallet", "奶龙币钱包", Coins],
-      ["/orders", "我的兑换与惊喜", ReceiptText],
       ["/achievements", "情侣成就", Award],
-    ],
-  },
-  {
-    title: "一起生活",
-    items: [
-      ["/memories", "回忆相册", ImageIcon], ["/story", "我们的故事", Heart],
-      ["/calendar", "我们的日历", CalendarDays], ["/daily/today", "奶龙日报", NotebookPen],
-      ["/places", "我们的足迹", Footprints], ["/wishes", "愿望清单", Heart],
     ],
   },
   {
@@ -68,7 +53,6 @@ export default async function ProfilePage({
     getProfileLifeData(),
     searchParams,
   ]);
-  const today = dateInShanghai();
   return (
     <main className="page-shell profile-page">
       <Flash {...flash} />
@@ -125,9 +109,9 @@ export default async function ProfilePage({
                 {group.title}
               </h2>
               <Card className="profile-menu divide-y divide-line p-2">
-                {group.items.filter(([href]) => data.profile.role !== "admin" || (href !== "/wallet" && href !== "/orders")).map(([href, label, Icon]) => (
+                {group.items.filter(([href]) => data.profile.role !== "admin" || href !== "/wallet").map(([href, label, Icon]) => (
                   <Link
-                    href={href === "/daily/today" ? `/daily/${today}` : href}
+                    href={href}
                     key={label}
                     className="profile-row"
                   >

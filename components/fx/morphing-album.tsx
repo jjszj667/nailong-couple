@@ -68,7 +68,7 @@ export function MorphingAlbum({ months }: { months: MorphingMemoryMonth[] }) {
               <h2 className="text-lg font-black text-brown">
                 {group.year} 年 {group.monthNumber} 月
               </h2>
-              <span className="text-xs text-muted">{group.items.length} 张</span>
+              <span className="text-xs text-muted">本页 {group.items.length} 张</span>
             </div>
             <InViewStagger className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
               {group.items.map((item) => (

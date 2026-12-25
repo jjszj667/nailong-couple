@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarDays, Check, ChevronRight, Heart, MapPinned, MoonStar, Soup, Sun } from "lucide-react";
+import { CalendarDays, Check, ChevronRight, Heart, MapPinned, MoonStar, NotebookPen, Sun } from "lucide-react";
 import { TextEffect } from "@/components/fx/text-effect";
 import { NailongCompanion } from "@/components/nailong-companion";
 import { GlassLink } from "@/components/glass/link";
@@ -19,7 +19,7 @@ type Meal = {
 type OverviewProps = {
   nickname: string;
   today: string;
-  total: number;
+  balance: number;
   income: number;
   admin: boolean;
   partner?: string;
@@ -49,7 +49,7 @@ function calendar(date: string) {
 }
 
 export function HomeOverview({
-  nickname, today, total, income, admin, partner, days, relationship, event, extra, otherToday, meals, moodRecorded, partnerReport,
+  nickname, today, balance, income, admin, partner, days, relationship, event, extra, otherToday, meals, moodRecorded, partnerReport,
 }: OverviewProps) {
   const count = meals.filter(meal => meal.done).length;
   const special = event?.daysAway === 0;
@@ -72,8 +72,8 @@ export function HomeOverview({
           ) : null}
         </div>
         <div className="home-actions">
-          <GlassLink href="/checkin" data-journey="checkin" data-entry="home-meal">
-            <Soup />{admin ? "查看她的签到" : count === 2 ? "查看签到" : "去签到"}
+          <GlassLink href="#daily-note" data-journey="daily-note" data-entry="home-note">
+            <NotebookPen />写一句
           </GlassLink>
           <Link href="#mood" className="mood-link" data-entry="home-mood" data-journey="mood">
             <Heart />{moodRecorded ? "我的心情" : "记心情"}
@@ -87,9 +87,10 @@ export function HomeOverview({
         <div className="summary-title">
           <h2>{admin ? `${partner || "她"}的签到` : "今日签到"}</h2>
           {admin ? <span>{count} / 2 餐</span> :
-            <Link href="/wallet" aria-label={`奶龙币总额 ${total}，今日获得 ${income}`} className="balance-drop" data-journey="wallet-total" data-entry="home-balance">
+            <Link href="/wallet" aria-label={`可用奶龙币 ${balance}，今日获得 ${income}`} className="balance-drop" data-journey="wallet-available" data-entry="home-balance">
               {income > 0 && <small>今日 +{income}</small>}
-              <span data-wallet-target data-journey-mark aria-label={total.toLocaleString("zh-CN")}><Coin value={total} /></span>
+              <span className="text-xs text-muted">可用</span>
+              <span data-wallet-target data-journey-mark aria-label={balance.toLocaleString("zh-CN")}><Coin value={balance} /></span>
               <ChevronRight size={15} />
             </Link>}
         </div>

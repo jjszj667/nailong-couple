@@ -4,8 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useRef } from "react";
 import {
-  type LucideIcon, BookHeart, CalendarHeart, Camera, Coins, Heart, LayoutGrid, MapPin, NotebookPen, MessageCircleHeart,
-  ReceiptText, ShieldCheck, Sparkles, Trophy, X,
+  type LucideIcon, BookHeart, CalendarHeart, Camera, Heart, LayoutGrid, MapPin, NotebookPen, MessageCircleHeart,
+  ReceiptText, ShieldCheck, Sparkles, X,
 } from "lucide-react";
 import { AnimatedDialog, closeAnimatedDialog } from "@/components/ui/animated-dialog";
 
@@ -25,12 +25,11 @@ export function FeatureDock({ admin, today }: { admin: boolean; today: string })
       ["/#mood", "今日心情", Heart],
       ["/#daily-note", "今日一句", MessageCircleHeart],
       [`/daily/${today}`, "奶龙日报", NotebookPen],
-      ["/achievements", "情侣成就", Trophy],
     ] },
     { title: "收藏", items: collections },
-    { title: admin ? "管理" : "兑换", items: admin
-      ? [["/admin", "管理后台", ShieldCheck], ["/admin/orders", "订单管理", ReceiptText]]
-      : [["/wallet", "奶龙币", Coins], ["/orders", "我的兑换", ReceiptText]] },
+    ...(admin ? [{ title: "管理", items: [
+      ["/admin", "管理后台", ShieldCheck], ["/admin/orders", "订单管理", ReceiptText],
+    ] as const }] : []),
   ];
 
   return <>

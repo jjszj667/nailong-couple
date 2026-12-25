@@ -29,7 +29,6 @@ export default async function HomePage({
     searchParams,
   ]);
   const balance = data.wallet?.available_balance ?? 0;
-  const total = balance + (data.wallet?.frozen_balance ?? 0);
   const highlightedEvent =
     life.nearEvents[0] ?? life.upcoming ?? life.latestPastEvent;
   const extraNearEvents = Math.max(0, life.nearEvents.length - 1);
@@ -63,7 +62,7 @@ export default async function HomePage({
   return (
     <main className="page-shell home-page py-5 sm:py-9">
       <Flash {...flash} />
-      <HomeOverview nickname={data.profile.nickname} today={data.today} total={total}
+      <HomeOverview nickname={data.profile.nickname} today={data.today} balance={balance}
         income={data.todayIncome} admin={isAdmin} partner={life.partner?.nickname}
         days={life.relationshipDays} relationship={life.relationship?.title}
         event={highlightedEvent} extra={extraNearEvents} otherToday={life.otherTodayEvents.length}

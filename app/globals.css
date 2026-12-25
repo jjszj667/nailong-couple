@@ -9,14 +9,14 @@
 }
 @theme inline {
   --color-background: var(--background); --color-foreground: var(--foreground);
-  --font-sans: var(--font-noto-sans-sc); --color-cream: var(--cream); --color-milk: var(--milk);
+  --font-sans: system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; --color-cream: var(--cream); --color-milk: var(--milk);
   --color-nailong: var(--yellow); --color-nailong-deep: var(--yellow-deep);
   --color-orange: var(--orange); --color-gold: var(--gold); --color-brown: var(--brown);
   --color-muted: var(--muted); --color-line: var(--line); --color-success: var(--success);
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; scroll-padding-top: 100px; }
-body { min-height: 100%; background: var(--background); color: var(--foreground); font-family: var(--font-noto-sans-sc), system-ui, sans-serif; }
+body { min-height: 100%; background: var(--background); color: var(--foreground); font-family: var(--font-sans); }
 h1,h2,h3 { text-wrap: balance; letter-spacing: -.035em; }
 p { overflow-wrap: anywhere; }
 button,a,input,textarea,select,summary { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }

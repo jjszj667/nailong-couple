@@ -1,4 +1,5 @@
 import "server-only";
+import { ALBUM_PAGE_SIZE, albumBoundary, albumPage, readAlbumCursor } from "@/lib/album-page";
 
 import { currentRelease, siteRelease, withSiteRelease } from "@/lib/site-release";
 
@@ -54,14 +55,6 @@ export function calculateStreak(
 async function signCheckinImages(checkins: Checkin[]) {
   const urls = await signStorageUrls("checkin-images", checkins.map((item) => item.image_url));
   return checkins.map((item) => ({
-    ...item,
-    signed_url: urls.get(item.image_url) ?? null,
-  }));
-}
-
-async function signMemoryImages(photos: MemoryPhoto[]) {
-  const urls = await signStorageUrls("life-images", photos.map((item) => item.image_url));
-  return photos.map((item) => ({
     ...item,
     signed_url: urls.get(item.image_url) ?? null,
   }));
@@ -193,71 +186,51 @@ export async function getCheckinPageData() {
   const tomorrowStartUtc = new Date(
     new Date(`${today}T00:00:00+08:00`).getTime() + 86_400_000,
   ).toISOString();
-  const session = Promise.resolve({ profile, supabase });
-  const [overview, settingsRes, daysRes, stateRes] = await Promise.all([
-    getUserOverview(session),
-    supabase.from("system_settings").select("*")
-      .in("key", ["lunch_reward", "dinner_reward", "daily_complete_reward"]),
-    supabase.from("checkin_daily_results").select("*")
-      .eq("user_id", profile.id).order("checkin_date", { ascending: false }).limit(30),
-    supabase.from("checkin_settlement_state").select("*")
-      .eq("user_id", profile.id).maybeSingle(),
-  ]);
-  if (daysRes.error || stateRes.error) throw new Error("无法读取签到结算记录。请稍后重试。");
+  const readState = () => supabase.from("checkin_settlement_state")
+    .select("next_date,consecutive_missed").eq("user_id", profile.id).maybeSingle();
 
-  let wallet = overview.wallet;
-  let transactions = overview.transactions;
-  let todayIncome = overview.todayIncome;
-  let dailyResults = (daysRes.data ?? []) as CheckinDailyResult[];
-  let settlementState = stateRes.data as CheckinSettlementState | null;
-
-  if (profile.role !== "admin" && needsCheckinSettlement(settlementState?.next_date)) {
-    const settlement = await supabase.rpc("settle_my_checkin_days");
-    if (settlement.error) throw new Error(`签到结算失败：${settlement.error.message}`);
-    const settledCount = Number(settlement.data ?? 0);
-    if (settledCount > 0 || !settlementState) {
-      const [
-        walletRes,
-        transactionsRes,
-        todayTransactionsRes,
-        nextDaysRes,
-        nextStateRes,
-      ] = await Promise.all([
-        supabase.from("wallet_balances").select("*").eq("user_id", profile.id).single(),
-        supabase.from("wallet_transactions").select("*")
-          .eq("user_id", profile.id).order("created_at", { ascending: false }).limit(5),
-        supabase.from("wallet_transactions").select("*")
-          .eq("user_id", profile.id)
-          .gte("created_at", todayStartUtc)
-          .lt("created_at", tomorrowStartUtc)
-          .order("created_at", { ascending: false })
-          .limit(50),
-        supabase.from("checkin_daily_results").select("*")
-          .eq("user_id", profile.id).order("checkin_date", { ascending: false }).limit(30),
-        supabase.from("checkin_settlement_state").select("*")
-          .eq("user_id", profile.id).maybeSingle(),
-      ]);
-      if (nextDaysRes.error || nextStateRes.error) {
-        throw new Error("无法读取签到结算记录。请稍后重试。");
-      }
-      wallet = walletRes.data as WalletBalance | null;
-      transactions = (transactionsRes.data ?? []) as WalletTransaction[];
-      todayIncome = ((todayTransactionsRes.data ?? []) as WalletTransaction[])
-        .filter((item) => item.direction === "income")
-        .reduce((sum, item) => sum + item.amount, 0);
-      dailyResults = (nextDaysRes.data ?? []) as CheckinDailyResult[];
-      settlementState = nextStateRes.data as CheckinSettlementState | null;
+  // Settle before reading balances so the page never needs a second dashboard fetch.
+  async function readSettlement() {
+    let state = await readState();
+    if (state.error) throw new Error("无法读取签到结算记录。请稍后重试。");
+    if (profile.role !== "admin" && needsCheckinSettlement(state.data?.next_date)) {
+      const result = await supabase.rpc("settle_my_checkin_days");
+      if (result.error) throw new Error(`签到结算失败：${result.error.message}`);
+      state = await readState();
     }
+    const [wallet, income, days] = await Promise.all([
+      supabase.from("wallet_balances").select("available_balance").eq("user_id", profile.id).single(),
+      supabase.from("wallet_transactions").select("amount").eq("user_id", profile.id)
+        .eq("direction", "income").gte("created_at", todayStartUtc).lt("created_at", tomorrowStartUtc),
+      supabase.from("checkin_daily_results").select("checkin_date,status,consecutive_missed,planned_deduction,actual_deduction").eq("user_id", profile.id)
+        .order("checkin_date", { ascending: false }).limit(30),
+    ]);
+    if (state.error || days.error || wallet.error || income.error) {
+      throw new Error("无法读取签到结算记录。请稍后重试。");
+    }
+    return {
+      wallet: wallet.data,
+      todayIncome: (income.data ?? []).reduce((sum, row) => sum + row.amount, 0),
+      dailyResults: (days.data ?? []) as Omit<CheckinDailyResult, "user_id" | "settled_at">[],
+      settlementState: state.data as Pick<CheckinSettlementState, "next_date" | "consecutive_missed"> | null,
+    };
   }
 
+  // Two meals per day, covering today plus the 30 most recent settlement days.
+  const [records, settings, settlement] = await Promise.all([
+    supabase.from("checkins").select("id,checkin_date,type,checkin_kind,reward_amount")
+      .eq("user_id", profile.id).lte("checkin_date", today)
+      .order("checkin_date", { ascending: false }).order("type").limit(62),
+    supabase.from("system_settings").select("key,value")
+      .in("key", ["lunch_reward", "dinner_reward", "daily_complete_reward"]),
+    readSettlement(),
+  ]);
+  if (records.error || settings.error) throw new Error("无法读取签到信息。请稍后重试。");
+  const checkins = (records.data ?? []) as Pick<Checkin, "id" | "checkin_date" | "type" | "checkin_kind" | "reward_amount">[];
   return {
-    ...overview,
-    wallet,
-    transactions,
-    todayIncome,
-    settings: (settingsRes.data ?? []) as SystemSetting[],
-    dailyResults,
-    settlementState,
+    ...settlement, profile, today, checkins,
+    todayCheckins: checkins.filter(item => item.checkin_date === today),
+    settings: settings.data ?? [],
   };
 }
 
@@ -463,75 +436,59 @@ export async function getAdminReleases() {
   return (data ?? []) as ReleaseAnnouncement[];
 }
 
-export async function getMemoriesData(date?: string, category = "all") {
+export async function getMemoriesData(date?: string, category = "all", position?: string) {
   const { profile, profiles, partner } = await getCoupleContext();
   const supabase = await createClient();
-  const memberIds = [profile.id, partner?.id].filter((value): value is string =>
-    Boolean(value),
-  );
-  let checkinsQuery = supabase
-    .from("checkins")
-    .select("*")
-    .in("user_id", memberIds)
-    .order("checkin_date", { ascending: false })
-    .order("created_at", { ascending: false })
-    .limit(240);
-  let photosQuery = supabase
-    .from("memory_photos")
-    .select("*")
-    .in("user_id", memberIds)
-    .is("deleted_at", null)
-    .order("photo_date", { ascending: false })
-    .order("created_at", { ascending: false })
-    .limit(240);
+  const memberIds = partner ? [profile.id, partner.id] : [profile.id];
+  const cursor = readAlbumCursor(position);
+  const order = { ascending: cursor?.newer ?? false };
+  const includeMeals = category === "all" || category === "food";
+  let meals = supabase.from("checkins")
+    .select("id,user_id,checkin_date,created_at,image_url,type").in("user_id", memberIds)
+    .order("checkin_date", order).order("created_at", order).order("id", order).limit(ALBUM_PAGE_SIZE + 1);
+  let photos = supabase.from("memory_photos")
+    .select("id,user_id,photo_date,created_at,image_url,caption")
+    .in("user_id", memberIds).is("deleted_at", null)
+    .order("photo_date", order).order("created_at", order).order("id", order).limit(ALBUM_PAGE_SIZE + 1);
+
   if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
-    checkinsQuery = checkinsQuery.eq("checkin_date", date);
-    photosQuery = photosQuery.eq("photo_date", date);
+    meals = meals.eq("checkin_date", date);
+    photos = photos.eq("photo_date", date);
   }
-  if (category !== "all") {
-    photosQuery = photosQuery.eq("category", category === "life" ? "daily" : category);
+  if (category !== "all") photos = photos.eq("category", category === "life" ? "daily" : category);
+  if (cursor) {
+    meals = meals.or(albumBoundary(cursor, "checkin"));
+    photos = photos.or(albumBoundary(cursor, "memory"));
   }
-  const [checkinsRes, photosRes] = await Promise.all([
-    checkinsQuery,
-    photosQuery,
+
+  const [mealResult, photoResult] = await Promise.all([includeMeals ? meals : null, photos]);
+  if (mealResult?.error || photoResult.error) throw new Error("相册读取失败，请稍后重试。");
+  const page = albumPage([
+    ...((mealResult?.data ?? []) as Pick<Checkin, "id" | "user_id" | "checkin_date" | "created_at" | "image_url" | "type">[]).map(item => ({
+      id: `checkin-${item.id}`, source: "checkin" as const, sourceId: item.id,
+      date: item.checkin_date, createdAt: item.created_at, path: item.image_url, ownerId: item.user_id,
+      caption: item.type === "lunch" ? "认真吃了午饭" : "认真吃了晚饭",
+    })),
+    ...((photoResult.data ?? []) as Pick<MemoryPhoto, "id" | "user_id" | "photo_date" | "created_at" | "image_url" | "caption">[]).map(item => ({
+      id: `photo-${item.id}`, source: "memory" as const, sourceId: item.id,
+      date: item.photo_date, createdAt: item.created_at, path: item.image_url, ownerId: item.user_id,
+      caption: item.caption || "那天留下的生活照片",
+    })),
+  ], cursor);
+
+  const paths = (source: "checkin" | "memory") => page.items.filter(row => row.source === source).map(row => row.path);
+  const [mealUrls, photoUrls] = await Promise.all([
+    signStorageUrls("checkin-images", paths("checkin")),
+    signStorageUrls("life-images", paths("memory")),
   ]);
-  const [checkins, photos] = await Promise.all([
-    category === "all" || category === "food"
-      ? signCheckinImages((checkinsRes.data ?? []) as Checkin[])
-      : [],
-    signMemoryImages((photosRes.data ?? []) as MemoryPhoto[]),
-  ]);
-  const profileMap = new Map(profiles.map((item) => [item.id, item]));
   return {
-    profile,
-    partner,
-    items: [
-      ...checkins.map((item) => ({
-        id: `checkin-${item.id}`,
-        sourceId: item.id,
-        date: item.checkin_date,
-        createdAt: item.created_at,
-        source: "checkin" as const,
-        category: "food",
-        caption: item.type === "lunch" ? "认真吃了午饭" : "认真吃了晚饭",
-        signedUrl: item.signed_url,
-        owner: profileMap.get(item.user_id) ?? null,
-      })),
-      ...photos.map((item) => ({
-        id: `photo-${item.id}`,
-        sourceId: item.id,
-        date: item.photo_date,
-        createdAt: item.created_at,
-        source: "memory" as const,
-        category: item.category,
-        caption: item.caption || "那天留下的生活照片",
-        signedUrl: item.signed_url,
-        owner: profileMap.get(item.user_id) ?? null,
-      })),
-    ].sort(
-      (a, b) =>
-        b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt),
-    ),
+    previous: page.previous,
+    next: page.next,
+    items: page.items.map(({ path, ownerId, ...row }) => ({
+      ...row,
+      signedUrl: (row.source === "checkin" ? mealUrls : photoUrls).get(path) ?? null,
+      owner: profiles.find(person => person.id === ownerId) ?? null,
+    })),
   };
 }
 
