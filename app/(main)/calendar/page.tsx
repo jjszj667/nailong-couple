@@ -3,18 +3,16 @@ import { EventOptions } from "@/components/glass/date-fields";
 import { FeatureHero } from "@/components/feature-hero";
 import Link from "next/link";
 import {
+  ArrowRight,
   CalendarHeart,
   ChevronRight,
   Coins,
-  NotebookPen,
-  Plus,
   Trash2,
   Utensils,
 } from "lucide-react";
 import {
   deleteCalendarEventAction,
   saveCalendarEventAction,
-  saveDailyNoteAction,
 } from "@/app/actions";
 import { getCalendarData } from "@/lib/life-data";
 import {
@@ -29,7 +27,6 @@ import { Card } from "@/components/ui/card";
 import { Flash } from "@/components/ui/flash";
 import { MediaImage } from "@/components/ui/media-image";
 import { MoodIcon } from "@/components/mood-icon";
-import { MoodSelector } from "@/components/mood-selector";
 import { MoodTrend } from "@/components/mood-trend";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { CalendarToolbar } from "@/components/calendar-toolbar";
@@ -103,85 +100,74 @@ export default async function CalendarPage({
           />
           <div className="grid grid-cols-7 text-center text-[11px] font-bold text-muted">
             {"日一二三四五六".split("").map((day) => (
-              <div key={day} className="py-2">
-                {day}
-              </div>
+              <div key={day} className="py-2">{day}</div>
             ))}
           </div>
-          <CalendarMotion month={data.bounds.month} previousMonth={data.bounds.previous} nextMonth={data.bounds.next}><div className="calendar-grid grid grid-cols-7 gap-1 sm:gap-2">
-            {cells.map((date, index) =>
-              date ? (
-                (() => {
-                  const dayMoods = data.moods.filter(
-                    (item) => item.mood_date === date,
-                  );
-                  const completed = data.checkins.filter(
-                    (item) => item.checkin_date === date,
-                  ).length;
-                  const events = eventOnDate(date);
-                  const selected = data.selectedDate === date;
-                  return (
-                    <Link
-                      key={date}
-                      href={`/calendar/${date}`}
-                      data-calendar-day={date}
-                      aria-label={[formatDate(date), events[0]?.title, dayMoods.length ? "有心情记录" : "", completed === 2 ? "两餐完成" : ""].filter(Boolean).join("，")}
-                      data-selected={selected || undefined}
-                      id={`day-${date}`}
-                      transitionTypes={["nav-forward"]}
-                      className={`relative min-h-20 min-w-0 rounded-2xl border p-1.5 transition sm:min-h-24 sm:p-2 ${selected ? "border-amber-400 bg-amber-100" : date === today ? "border-amber-300 bg-amber-50" : "border-line/70 bg-white hover:bg-amber-50"}`}
-                    >
-                      <SharedVisual name={`calendar-date-${date}`}><span data-arrival={`calendar-${date}`}
-                        className={`flex size-6 items-center justify-center rounded-full text-xs font-bold ${date === today ? "bg-nailong text-brown" : "text-muted"}`}
+          <CalendarMotion month={data.bounds.month} previousMonth={data.bounds.previous} nextMonth={data.bounds.next}>
+            <div className="calendar-grid grid grid-cols-7 gap-1 sm:gap-2">
+              {cells.map((date, index) =>
+                date ? (
+                  (() => {
+                    const dayMoods = data.moods.filter((item) => item.mood_date === date);
+                    const completed = data.checkins.filter((item) => item.checkin_date === date).length;
+                    const events = eventOnDate(date);
+                    const selected = data.selectedDate === date;
+                    return (
+                      <Link
+                        key={date}
+                        href={`/calendar/${date}`}
+                        data-calendar-day={date}
+                        aria-label={[formatDate(date), events[0]?.title, dayMoods.length ? "有心情记录" : "", completed === 2 ? "两餐完成" : ""].filter(Boolean).join("，")}
+                        data-selected={selected || undefined}
+                        id={`day-${date}`}
+                        transitionTypes={["nav-forward"]}
+                        className={`relative min-h-20 min-w-0 rounded-2xl border p-1.5 transition sm:min-h-24 sm:p-2 ${selected ? "border-amber-400 bg-amber-100" : date === today ? "border-amber-300 bg-amber-50" : "border-line/70 bg-white hover:bg-amber-50"}`}
                       >
-                        {Number(date.slice(-2))}
-                      </span></SharedVisual>
-                      <div className="mt-1 flex flex-wrap items-center justify-center gap-1 sm:justify-start">
-                        {dayMoods.slice(0, 2).map((mood) => {
-                          const owner = data.members.find(
-                            (member) => member.id === mood.user_id,
-                          );
-                          const meta = moodMeta(mood.value);
-                          return (
-                            <span
-                              key={mood.id}
-                              className="size-2.5 rounded-full ring-2 ring-white"
-                              style={{ backgroundColor: meta.color }}
-                              title={`${owner?.nickname ?? "我们"}：${meta.label}`}
-                            />
-                          );
-                        })}
-                        {events.length > 0 && (
+                        <SharedVisual name={`calendar-date-${date}`}>
                           <span
-                            className="size-2 rounded-full bg-rose-400"
-                            title={events[0].title}
-                          />
+                            data-arrival={`calendar-${date}`}
+                            className={`flex size-6 items-center justify-center rounded-full text-xs font-bold ${date === today ? "bg-nailong text-brown" : "text-muted"}`}
+                          >
+                            {Number(date.slice(-2))}
+                          </span>
+                        </SharedVisual>
+                        <div className="mt-1 flex flex-wrap items-center justify-center gap-1 sm:justify-start">
+                          {dayMoods.slice(0, 2).map((mood) => {
+                            const owner = data.members.find((member) => member.id === mood.user_id);
+                            const meta = moodMeta(mood.value);
+                            return (
+                              <span
+                                key={mood.id}
+                                className="size-2.5 rounded-full ring-2 ring-white"
+                                style={{ backgroundColor: meta.color }}
+                                title={`${owner?.nickname ?? "我们"}：${meta.label}`}
+                              />
+                            );
+                          })}
+                          {events.length > 0 && (
+                            <span className="size-2 rounded-full bg-rose-400" title={events[0].title} />
+                          )}
+                          {completed === 2 && (
+                            <span className="text-[10px] text-green-700">✓✓</span>
+                          )}
+                        </div>
+                        {events[0] && (
+                          <p className="mt-1 hidden truncate text-[11px] font-semibold text-rose-600 sm:block">
+                            {events[0].title}
+                          </p>
                         )}
-                        {completed === 2 && (
-                          <span className="text-[10px] text-green-700">✓✓</span>
-                        )}
-                      </div>
-                      {events[0] && (
-                        <p className="mt-1 hidden truncate text-[11px] font-semibold text-rose-600 sm:block">
-                          {events[0].title}
-                        </p>
-                      )}
-                    </Link>
-                  );
-                })()
-              ) : (
-                <div key={`blank-${index}`} />
-              ),
-            )}
-          </div></CalendarMotion>
+                      </Link>
+                    );
+                  })()
+                ) : (
+                  <div key={`blank-${index}`} />
+                ),
+              )}
+            </div>
+          </CalendarMotion>
           <div className="mt-5 flex flex-wrap gap-4 text-xs text-muted">
             <span className="flex items-center gap-1">
-              <MoodIcon
-                image={moodMeta("pleasant").image}
-                label="心情"
-                className="size-5"
-                sizes="20px"
-              />
+              <MoodIcon image={moodMeta("pleasant").image} label="心情" className="size-5" sizes="20px" />
               双人心情
             </span>
             <span>● 纪念日</span>
@@ -191,289 +177,169 @@ export default async function CalendarPage({
 
         <div className="calendar-context">
           {data.selectedDate && data.day ? (
-            <>
-              <Card>
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <h2 className="mt-1 text-xl font-black text-brown">
-                      {formatDate(data.selectedDate)}
-                    </h2>
-                  </div>
-                  <Link
-                    href={`/daily/${data.selectedDate}`}
-                    className="rounded-full bg-amber-100 px-3 py-2 text-xs font-bold text-brown"
-                  >
-                    奶龙日报
-                  </Link>
-                </div>
-                <div className="mt-4 grid grid-cols-2 gap-2">
-                  {["lunch", "dinner"].map((type) => {
-                    const item = data.day?.checkins.find(
-                      (checkin) => checkin.type === type,
-                    );
-                    return (
-                      <div
-                        key={type}
-                        className={`rounded-2xl p-3 ${item ? "bg-green-50" : "bg-stone-50"}`}
-                      >
-                        <div className="flex items-center gap-2">
-                          <Utensils
-                            className={`size-4 ${item ? "text-green-700" : "text-muted"}`}
-                          />
-                          <span className="text-sm font-bold text-brown">
-                            {type === "lunch" ? "午间" : "晚间"}
-                          </span>
-                        </div>
-                        <p className="mt-1 text-xs text-muted">
-                          {item
-                            ? item.checkin_kind === "makeup"
-                              ? `已补签 · +${item.reward_amount}`
-                              : "正常签到 ✓"
-                            : "未记录"}
-                        </p>
+            <Card>
+              <div className="flex items-start justify-between gap-3">
+                <h2 className="mt-1 text-xl font-black text-brown">
+                  {formatDate(data.selectedDate)}
+                </h2>
+                <Link
+                  href={`/calendar/${data.selectedDate}`}
+                  className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-3 py-2 text-xs font-bold text-brown"
+                >
+                  查看完整记录 <ArrowRight className="size-3.5" />
+                </Link>
+              </div>
+              <div className="mt-4 grid grid-cols-2 gap-2">
+                {["lunch", "dinner"].map((type) => {
+                  const item = data.day?.checkins.find((checkin) => checkin.type === type);
+                  return (
+                    <div key={type} className={`rounded-2xl p-3 ${item ? "bg-green-50" : "bg-stone-50"}`}>
+                      <div className="flex items-center gap-2">
+                        <Utensils className={`size-4 ${item ? "text-green-700" : "text-muted"}`} />
+                        <span className="text-sm font-bold text-brown">
+                          {type === "lunch" ? "午间" : "晚间"}
+                        </span>
                       </div>
-                    );
-                  })}
+                      <p className="mt-1 text-xs text-muted">
+                        {item
+                          ? item.checkin_kind === "makeup"
+                            ? `已补签 · +${item.reward_amount}`
+                            : "正常签到 ✓"
+                          : "未记录"}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+              {data.day.checkins.length > 0 && (
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  {data.day.checkins.map((item) => (
+                    <MediaImage key={item.id} src={item.signed_url} alt="吃饭照片" className="aspect-square w-full rounded-2xl" />
+                  ))}
                 </div>
-                {data.day.checkins.length > 0 && (
-                  <div className="mt-3 grid grid-cols-2 gap-2">
-                    {data.day.checkins.map((item) => (
-                      <MediaImage
-                        key={item.id}
-                        src={item.signed_url}
-                        alt="吃饭照片"
-                        className="aspect-square w-full rounded-2xl"
-                      />
-                    ))}
+              )}
+              <div className="mt-4 space-y-3">
+                {data.day.note && (
+                  <div className="rounded-2xl bg-amber-50 p-3">
+                    <p className="text-xs font-bold text-nailong-deep">今日一句</p>
+                    <p className="mt-1 text-sm text-brown">{data.day.note.content}</p>
                   </div>
                 )}
-                <div className="mt-4 space-y-3">
-                  {data.day.note && (
-                    <div className="rounded-2xl bg-amber-50 p-3">
-                      <p className="text-xs font-bold text-nailong-deep">
-                        今日一句
-                      </p>
-                      <p className="mt-1 text-sm text-brown">
-                        {data.day.note.content}
-                      </p>
-                    </div>
-                  )}
-                  {data.day.events.map((event) => {
-                    const next = data.upcomingEvents.find(
-                      (item) => item.event.id === event.id,
-                    );
-                    const canManageEvent =
-                      data.profile.role === "admin" ||
-                      event.created_by === data.profile.id;
-                    return (
-                      <div
-                        key={event.id}
-                        className="rounded-2xl bg-rose-50 p-3"
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <p className="text-xs font-bold text-rose-500">
-                              {eventTypeLabels[event.event_type] ?? "特别事件"}{" "}
-                              ·{" "}
-                              {event.repeat_type === "yearly"
-                                ? "每年重复"
-                                : "仅这一次"}
+                {data.day.events.map((event) => {
+                  const next = data.upcomingEvents.find((item) => item.event.id === event.id);
+                  const canManageEvent =
+                    data.profile.role === "admin" || event.created_by === data.profile.id;
+                  return (
+                    <div key={event.id} className="rounded-2xl bg-rose-50 p-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <p className="text-xs font-bold text-rose-500">
+                            {eventTypeLabels[event.event_type] ?? "特别事件"} ·{" "}
+                            {event.repeat_type === "yearly" ? "每年重复" : "仅这一次"}
+                          </p>
+                          <p className="mt-1 font-bold text-brown">{next?.title ?? event.title}</p>
+                          {next && (
+                            <p className="mt-1 text-xs text-muted">
+                              下次 {formatDate(next.occurrence)} ·{" "}
+                              {next.daysAway === 0 ? "就是今天 ❤️" : `还有 ${next.daysAway} 天`}
                             </p>
-                            <p className="mt-1 font-bold text-brown">
-                              {next?.title ?? event.title}
-                            </p>
-                            {next && (
-                              <p className="mt-1 text-xs text-muted">
-                                下次 {formatDate(next.occurrence)} ·{" "}
-                                {next.daysAway === 0
-                                  ? "就是今天 ❤️"
-                                  : `还有 ${next.daysAway} 天`}
-                              </p>
-                            )}
-                            {event.note && (
-                              <p className="mt-1 text-xs text-muted">
-                                {event.note}
-                              </p>
-                            )}
-                          </div>
-                          {canManageEvent && (
-                            <form action={deleteCalendarEventAction}>
-                              <input
-                                type="hidden"
-                                name="event_id"
-                                value={event.id}
-                              />
-                              <input
-                                type="hidden"
-                                name="return_to"
-                                value={returnTo}
-                              />
-                              <ConfirmSubmitButton className="flex size-9 items-center justify-center rounded-full bg-white text-muted min-h-0 p-0" message="将永久删除该纪念日，删除后无法恢复。">
-                                <Trash2 className="size-4" /><span className="sr-only">删除纪念日</span>
-                              </ConfirmSubmitButton>
-                            </form>
                           )}
+                          {event.note && <p className="mt-1 text-xs text-muted">{event.note}</p>}
                         </div>
                         {canManageEvent && (
-                          <details className="mt-3">
-                            <summary className="cursor-pointer text-xs font-bold text-rose-500">
-                              编辑这件事
-                            </summary>
-                            <form
-                              action={saveCalendarEventAction}
-                              className="mt-3 space-y-2 rounded-2xl bg-white/75 p-3"
+                          <form action={deleteCalendarEventAction}>
+                            <input type="hidden" name="event_id" value={event.id} />
+                            <input type="hidden" name="return_to" value={returnTo} />
+                            <ConfirmSubmitButton
+                              className="flex size-9 min-h-0 items-center justify-center rounded-full bg-white p-0 text-muted"
+                              message="将永久删除该纪念日，删除后无法恢复。"
                             >
-                              <input type="hidden" name="id" value={event.id} />
-                              <input
-                                type="hidden"
-                                name="return_to"
-                                value={returnTo}
-                              />
-                              <input
-                                name="title"
-                                className="field"
-                                required
-                                maxLength={80}
-                                defaultValue={event.title}
-                              />
-                              <input
-                                name="event_date"
-                                type="date"
-                                className="field"
-                                required
-                                defaultValue={event.event_date}
-                              />
-                              <EventOptions initialType={event.event_type} initialRepeat={event.repeat_type} />
-                              <textarea
-                                name="note"
-                                className="field min-h-16"
-                                maxLength={800}
-                                defaultValue={event.note}
-                              />
-                              <label className="flex items-center gap-2 rounded-2xl bg-rose-50 px-3 py-2 text-xs font-bold text-brown">
-                                <input
-                                  name="is_story_event"
-                                  type="checkbox"
-                                  defaultChecked={event.is_story_event}
-                                  className="size-4 accent-rose-400"
-                                />
-                                加入“我们的故事”时间线
-                              </label>
-                              <SubmitButton pendingText="正在更新…">
-                                保存修改
-                              </SubmitButton>
-                            </form>
-                          </details>
+                              <Trash2 className="size-4" />
+                              <span className="sr-only">删除纪念日</span>
+                            </ConfirmSubmitButton>
+                          </form>
                         )}
                       </div>
-                    );
-                  })}
-                  {data.day.transactions.length > 0 && (
-                    <div className="flex items-center justify-between rounded-2xl bg-green-50 p-3">
-                      <span className="flex items-center gap-2 text-sm font-bold text-brown">
-                        <Coins className="size-4 text-green-700" />
-                        当日奶龙币变化
-                      </span>
-                      <strong className="text-green-700">
-                        {data.day.transactions.reduce(
-                          (sum, item) => sum + item.amount,
-                          0,
-                        )}
-                      </strong>
+                      {canManageEvent && (
+                        <details className="mt-3">
+                          <summary className="cursor-pointer text-xs font-bold text-rose-500">
+                            编辑这件事
+                          </summary>
+                          <form
+                            action={saveCalendarEventAction}
+                            className="mt-3 space-y-2 rounded-2xl bg-white/75 p-3"
+                          >
+                            <input type="hidden" name="id" value={event.id} />
+                            <input type="hidden" name="return_to" value={returnTo} />
+                            <input
+                              name="title"
+                              className="field"
+                              required
+                              maxLength={80}
+                              defaultValue={event.title}
+                            />
+                            <input
+                              name="event_date"
+                              type="date"
+                              className="field"
+                              required
+                              defaultValue={event.event_date}
+                            />
+                            <EventOptions initialType={event.event_type} initialRepeat={event.repeat_type} />
+                            <textarea
+                              name="note"
+                              className="field min-h-16"
+                              maxLength={800}
+                              defaultValue={event.note}
+                            />
+                            <label className="flex items-center gap-2 rounded-2xl bg-rose-50 px-3 py-2 text-xs font-bold text-brown">
+                              <input
+                                name="is_story_event"
+                                type="checkbox"
+                                defaultChecked={event.is_story_event}
+                                className="size-4 accent-rose-400"
+                              />
+                              加入“我们的故事”时间线
+                            </label>
+                            <SubmitButton pendingText="正在更新…">保存修改</SubmitButton>
+                          </form>
+                        </details>
+                      )}
                     </div>
-                  )}
-                </div>
-              </Card>
-
-              <Card>
-                <h2 className="font-black text-brown">这一天的心情</h2>
-                <div className="mt-4">
-                  <MoodSelector
-                    date={data.selectedDate}
-                    mood={data.day.mood}
-                    returnTo={returnTo}
-                  />
-                </div>
-              </Card>
-              <Card>
-                <div className="flex items-center gap-2">
-                  <NotebookPen className="size-5 text-nailong-deep" />
-                  <h2 className="font-black text-brown">这一天的一句话</h2>
-                </div>
-                <form action={saveDailyNoteAction} className="mt-4">
-                  <input type="hidden" name="date" value={data.selectedDate} />
-                  <input type="hidden" name="return_to" value={returnTo} />
-                  <textarea
-                    name="content"
-                    className="field min-h-20"
-                    maxLength={240}
-                    required
-                    defaultValue={data.day.note?.content ?? ""}
-                  />
-                  <SubmitButton className="mt-3" pendingText="正在保存…">
-                    保存
-                  </SubmitButton>
-                </form>
-              </Card>
-
-              <Card>
-                <div className="flex items-center gap-2">
-                  <Plus className="size-5 text-nailong-deep" />
-                  <h2 className="font-black text-brown">
-                    添加纪念日 / 特殊事件
-                  </h2>
-                </div>
-                <form
-                  action={saveCalendarEventAction}
-                  className="mt-4 space-y-3"
-                >
-                  <input type="hidden" name="return_to" value={returnTo} />
-                  <input
-                    type="hidden"
-                    name="event_date"
-                    value={data.selectedDate}
-                  />
-                  <input
-                    name="title"
-                    className="field"
-                    required
-                    maxLength={80}
-                    placeholder="例如：第一次一起看电影"
-                  />
-                  <EventOptions />
-                  <textarea
-                    name="note"
-                    className="field min-h-20"
-                    maxLength={800}
-                    placeholder="补充一点想记住的细节（可选）"
-                  />
-                  <label className="flex items-center gap-2 rounded-2xl bg-rose-50 px-3 py-2 text-sm font-bold text-brown">
-                    <input
-                      name="is_story_event"
-                      type="checkbox"
-                      className="size-4 accent-rose-400"
-                    />
-                    加入“我们的故事”时间线
-                  </label>
-                  <SubmitButton pendingText="正在收藏…">
-                    <CalendarHeart className="size-4" />
-                    收藏这一天
-                  </SubmitButton>
-                </form>
-              </Card>
-            </>
+                  );
+                })}
+                {data.day.transactions.length > 0 && (
+                  <div className="flex items-center justify-between rounded-2xl bg-green-50 p-3">
+                    <span className="flex items-center gap-2 text-sm font-bold text-brown">
+                      <Coins className="size-4 text-green-700" />
+                      当日奶龙币变化
+                    </span>
+                    <strong className="text-green-700">
+                      {data.day.transactions.reduce((sum, item) => sum + item.amount, 0)}
+                    </strong>
+                  </div>
+                )}
+                <Link href={`/calendar/${data.selectedDate}`} className="pill-button mt-2 w-full">
+                  记录或编辑这一天 <ArrowRight className="size-4" />
+                </Link>
+              </div>
+            </Card>
           ) : null}
           {(!data.selectedDate || reminders.length > 0) && (
             <Card>
               <h2 className="mb-3 text-lg font-bold">纪念日提醒</h2>
-              {reminders.length ? reminders.map(item => (
-                <Link key={item.event.id} href={`/calendar/${item.occurrence}`} className="calendar-reminder">
-                  <CalendarHeart size={18} />
-                  <span>{item.title}</span>
-                  <small>{item.daysAway ? `还有 ${item.daysAway} 天` : "今天"}</small>
-                  <ChevronRight size={16} />
-                </Link>
-              )) : <p className="text-sm text-muted">未来 7 天没有纪念日。</p>}
+              {reminders.length ? (
+                reminders.map((item) => (
+                  <Link key={item.event.id} href={`/calendar/${item.occurrence}`} className="calendar-reminder">
+                    <CalendarHeart size={18} />
+                    <span>{item.title}</span>
+                    <small>{item.daysAway ? `还有 ${item.daysAway} 天` : "今天"}</small>
+                    <ChevronRight size={16} />
+                  </Link>
+                ))
+              ) : (
+                <p className="text-sm text-muted">未来 7 天没有纪念日。</p>
+              )}
             </Card>
           )}
           <MoodTrend moods={data.recentMoods} dates={data.trendDates} />

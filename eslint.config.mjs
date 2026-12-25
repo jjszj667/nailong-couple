@@ -12,7 +12,7 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
-    "components/liquid-glass/**", // Third-party registry sources, checked by TypeScript.
+    "components/liquid-glass/glass-date-reel.tsx",
   ]),
 ]);
 

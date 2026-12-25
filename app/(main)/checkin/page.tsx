@@ -1,4 +1,5 @@
 import { FeatureHero } from "@/components/feature-hero";
+import { MealRoulette } from "@/components/meal-roulette";
 import { BorderTrail } from "@/components/fx/border-trail";
 import { InViewItem, InViewStagger } from "@/components/fx/in-view-stagger";
 import { TextEffect } from "@/components/fx/text-effect";
@@ -52,6 +53,7 @@ export default async function CheckinPage({ searchParams }: { searchParams: Prom
           <p>管理员仅可查看签到和照片。</p>
         </FeatureHero>
         <Flash {...flash} />
+        <MealRoulette savedPlaces={data.foodPlaces} />
 
         {!data.partner ? (
           <EmptyState icon={Camera} title="还没有找到对方账户" description="请先在管理设置中配置关系双方。" />
@@ -185,6 +187,7 @@ export default async function CheckinPage({ searchParams }: { searchParams: Prom
         <div className="shop-balance" data-wallet-target>可用 <Coin value={data.wallet?.available_balance ?? 0} /></div>
       </FeatureHero>
       <Flash {...flash} />
+      <MealRoulette savedPlaces={data.foodPlaces} />
 
       <section className="meal-grid grid items-start lg:grid-cols-2" aria-label="签到与结算">
         {orderedMeals.map(({ type, checkin, reward, icon: Icon, window }) => {

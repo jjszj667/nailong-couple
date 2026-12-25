@@ -46,7 +46,7 @@ export default async function AdminPage() {
         {data.user && (data.actionOrders.length > 0 || (data.mood && !data.response)) && (
           <div className="mt-3 flex flex-wrap gap-2 text-sm font-bold">
             {data.actionOrders.length > 0 && <Link className="pill-button" href="/admin/orders">处理兑换 <ArrowRight size={16} /></Link>}
-            {data.mood && !data.response && <Link className="pill-button" href="/admin/moods">回应心情 <Heart size={16} /></Link>}
+            {data.mood && !data.response && <Link className="pill-button" href="/#mood">回应心情 <Heart size={16} /></Link>}
           </div>
         )}
       </div>
@@ -119,7 +119,7 @@ export default async function AdminPage() {
               </p>
               {data.mood && (
                 <Link
-                  href="/admin/moods"
+                  href="/#mood"
                   className="mt-4 inline-flex items-center gap-1 text-sm font-bold text-rose-500"
                 >
                   {data.response ? "查看回应" : "回应她"}{" "}
@@ -220,7 +220,7 @@ export default async function AdminPage() {
           <div className="mb-3 flex items-center justify-between">
             <h2 className="font-black text-brown">最近签到</h2>
             <Link
-              href="/admin/checkins"
+              href="/checkin"
               className="text-xs font-semibold text-muted"
             >
               全部记录

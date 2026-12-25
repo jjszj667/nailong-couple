@@ -1,18 +1,18 @@
 import type { ReleaseAnnouncement } from "@/types/database";
 
 // Shipped with this build. No account, service key or write to the announcements table is needed.
-const version = "2026.12.24";
-const published = "2026-12-24T20:00:00+08:00";
+const version = "2026.12.26";
+const published = "2026-12-26T01:30:00+08:00";
 
 export const siteRelease: ReleaseAnnouncement = {
   id: `site-${version}`,
   version,
-  title: "情侣报备和全站新动效上线啦",
+  title: "小屋轻量化升级：双向互动、离线提醒与回忆工具",
   content: [
-    "新增「情侣报备」功能：点底部中间的亮眼报备按钮，随时拍照带上此刻位置发给 TA，两个人都能发也能看。",
-    "普通用户每次报备可获得 2 枚奶龙币（每天上限 10 枚，管理员不计奖励），对方报备时顶部会弹出实时提醒，点开还能在地图里看位置。",
-    "全站动效全面升级：新增星夜极光背景、点击星火、按钮水波纹、流光边框、数字滚轮、3D 倾斜卡片和回忆大图展开动效。",
-    "如果觉得动画太华丽，可以在「我的」页面把「动画效果」切换成精简模式。已有记录和奶龙币不受影响。",
+    "支持「添加到手机主屏幕」与离线消息提醒：在「我的」页面可开启系统推送或填写 Bark 链接，关掉网页也能及时收到 TA 的报备、心情和便签。",
+    "报备与首页支持双向互动：报备卡片可直接点贴贴表情和一句话回复，报备照片自动汇入回忆相册与日历；首页心情、今日一句与冰箱贴便签双方都能直接回应。",
+    "新增两个日常小工具：签到页顶部可「摇一摇今天吃什么」（自动联动你们的美食足迹），故事页新增月度/年度回忆小结，并支持一键导入纪念日到手机日历（.ics）及导出回忆备份。",
+    "全站玻璃组件与后台大幅瘦身：替换超重渲染引擎，天空场景支持按早晚自动切换，手机浏览更省电顺滑。",
   ].join("\n\n"),
   status: "published",
   is_forced: false,
@@ -22,9 +22,10 @@ export const siteRelease: ReleaseAnnouncement = {
 };
 
 export function withSiteRelease(releases: ReleaseAnnouncement[]) {
-  if (releases.some(release => release.version === version)) return releases;
-  return [...releases, siteRelease].sort((a, b) =>
-    Date.parse(b.published_at ?? b.created_at) - Date.parse(a.published_at ?? a.created_at));
+  if (releases.some((release) => release.version === version)) return releases;
+  return [...releases, siteRelease].sort(
+    (a, b) => Date.parse(b.published_at ?? b.created_at) - Date.parse(a.published_at ?? a.created_at),
+  );
 }
 
 export function currentRelease(release: ReleaseAnnouncement | null, read: boolean) {

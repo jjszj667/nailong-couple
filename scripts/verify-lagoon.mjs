@@ -38,8 +38,13 @@ try {
     await shot("update");
     await page.getByRole("button", {name: "我知道了"}).click();
     await page.locator(".release-notice").waitFor({state:"hidden"});
+    const initiallyNight = (await page.locator(".sky-switch").getAttribute("aria-checked")) === "true";
     await page.locator(".sky-switch").tap();
-    await page.locator('.motion-environment[data-night="true"]').waitFor();
+    await page.locator(`.motion-environment[data-night="${!initiallyNight}"]`).waitFor();
+    if (initiallyNight) {
+      await page.locator(".sky-switch").tap();
+      await page.locator('.motion-environment[data-night="true"]').waitFor();
+    }
     await shot("night");
     const password = page.locator("#login-password");
     await password.fill("demo-password");
@@ -49,7 +54,8 @@ try {
     assert.equal(await password.getAttribute("type"), "password");
     assert.equal(await password.inputValue(), "demo-password");
     await open("/design-preview");
-    await page.locator('.sky-switch[aria-checked="true"]').waitFor();
+    await page.locator('.motion-environment[data-night="true"]').waitFor();
+    assert.equal(await page.locator(".app-header .sky-switch").count(), 0);
     const hero = page.locator(".hero-companion");
     await page.waitForSelector(".hero-companion[data-awake=true]");
     await hero.locator(".pose-toggle").tap();
@@ -62,8 +68,6 @@ try {
     await figure.press("ArrowLeft");
     assert.equal(await hero.getAttribute("data-pose"), pose);
     await shot("starry-home");
-    await page.locator(".sky-switch").tap();
-    await shot("home");
     await page.locator(".home-actions .mood-link").tap();
     await page.waitForURL(url => url.hash === "#mood");
     await page.waitForTimeout(1100);
@@ -82,27 +86,15 @@ try {
     await shot("menu");
     await page.keyboard.press("Escape");
     await menu.waitFor({ state: "hidden" });
-    await open("/design-preview?lab=1");
-    await page.getByRole("button", { name: "奶龙小相册" }).click();
-    await page.locator(".pose-grid").waitFor();
-    await page.locator(".pose-grid").scrollIntoViewIfNeeded();
-    await shot("collection");
-    const prints = page.locator("a[data-photo]");
-    assert.equal(await prints.count(), 18);
-    await prints.first().tap();
-    const album = page.getByRole("dialog", { name: "回忆大图" });
-    await album.waitFor();
-    await album.getByRole("button", { name: "下一张" }).tap();
-    await album.getByText("2 / 18", { exact: true }).waitFor();
-    await dragLeft(album.locator(".album-slide"));
-    await album.getByText("3 / 18", { exact: true }).waitFor();
-    await page.keyboard.press("ArrowLeft");
-    await album.getByText("2 / 18", { exact: true }).waitFor();
-    await shot("album");
-    await page.keyboard.press("Escape");
-    await album.waitFor({ state: "hidden" });
+    await open("/design-preview?lab=sky");
+    const skyGroup = page.getByRole("radiogroup", { name: "天空场景模式" });
+    await skyGroup.getByRole("radio", { name: "晴空" }).click();
+    await page.locator('.motion-environment[data-night="false"]').waitFor();
+    await shot("home");
+    await skyGroup.getByRole("radio", { name: "随时间自动" }).click();
+    assert.equal(await skyGroup.getByRole("radio", { name: "随时间自动" }).getAttribute("aria-checked"), "true");
     await page.close();
-    console.log("PASS sky, password, pose, mood link, album", width);
+    console.log("PASS sky mode, password, pose, mood link, menu", width);
   }
   assert.deepEqual(errors, []);
 } finally {

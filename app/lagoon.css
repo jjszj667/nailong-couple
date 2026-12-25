@@ -57,7 +57,7 @@ body:has(.app-world) .motion-environment::after {
   }
   .sky-bubble { left: 12%; top: 25%; }
 }
-.entry-glass, .home-hero, .feature-hero, .explore-tile, .story-scroll-visual,
+.entry-glass, .home-hero, .feature-hero, .explore-tile,
 .story-step, .soft-card:not(.bg-brown), .empty-state, .niwa-dialog, .mood-letter,
 .mobile-nav, .desktop-nav, .admin-heading {
   border: 1px solid #ffffffc9;

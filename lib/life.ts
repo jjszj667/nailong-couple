@@ -88,25 +88,32 @@ export function moodMeta(value?: MoodValue | null) {
   return MOODS.find((item) => item.value === value) ?? MOODS[3];
 }
 
+export function isLinkedCoupleMember(
+  userId: string | null | undefined,
+  relationship?: RelationshipSettings | null,
+): boolean {
+  if (!userId || !relationship?.partner_a_id || !relationship?.partner_b_id) {
+    return false;
+  }
+  if (relationship.partner_a_id === relationship.partner_b_id) {
+    return false;
+  }
+  return userId === relationship.partner_a_id || userId === relationship.partner_b_id;
+}
+
 export function resolvePartnerProfile(
   current: Profile,
   profiles: Profile[],
   relationship?: RelationshipSettings | null,
 ) {
+  if (!isLinkedCoupleMember(current.id, relationship)) {
+    return null;
+  }
   const partnerId =
     current.id === relationship?.partner_a_id
       ? relationship.partner_b_id
-      : current.id === relationship?.partner_b_id
-        ? relationship.partner_a_id
-        : null;
-  return (
-    profiles.find((profile) => profile.id === partnerId) ??
-    profiles.find(
-      (profile) => profile.id !== current.id && profile.role !== current.role,
-    ) ??
-    profiles.find((profile) => profile.id !== current.id) ??
-    null
-  );
+      : relationship?.partner_a_id;
+  return profiles.find((profile) => profile.id === partnerId) ?? null;
 }
 
 export function dateInShanghai(date = new Date()) {

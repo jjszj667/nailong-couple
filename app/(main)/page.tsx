@@ -6,9 +6,12 @@ import {
   BookOpen,
   Heart,
   ChevronDown,
+  MessageSquareHeart,
   Sparkles,
   Target,
+  X,
 } from "lucide-react";
+import { dismissCoupleNoteAction, postCoupleNoteAction } from "@/app/actions";
 import { getHomePageData } from "@/lib/life-data";
 import { getLatestPartnerReport } from "@/lib/report-data";
 import { Card } from "@/components/ui/card";
@@ -16,6 +19,7 @@ import { Coin } from "@/components/ui/coin";
 import { Flash } from "@/components/ui/flash";
 import { MediaImage } from "@/components/ui/media-image";
 import { MoodLetter } from "@/components/mood-letter";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { formatDate, getPublicImageUrl } from "@/lib/utils";
 
 export default async function HomePage({
@@ -68,32 +72,85 @@ export default async function HomePage({
         event={highlightedEvent} extra={extraNearEvents} otherToday={life.otherTodayEvents.length}
         moodRecorded={Boolean(life.mood)} meals={todayMeals} partnerReport={partnerReport} />
 
-      {data.announcement && (
-        <Card className="mt-4 flex items-start gap-3 border-amber-200 bg-amber-50/90 py-4">
-          <Sparkles className="mt-0.5 size-5 shrink-0 text-orange" />
-          <div>
-            <p className="text-xs font-bold text-nailong-deep">
-              {life.partner?.nickname ?? "TA"} 给你留了一句话
-            </p>
-            <p className="mt-1 text-sm font-bold text-brown">
-              {data.announcement.title}
-            </p>
-            <p className="mt-1 text-sm leading-6 text-brown">
-              {data.announcement.content}
-            </p>
+      <Card id="note-board" className="mt-4 scroll-mt-24 border-amber-200 bg-amber-50/90 py-4">
+        {data.announcement ? (
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex min-w-0 items-start gap-3">
+              <Sparkles className="mt-0.5 size-5 shrink-0 text-orange" />
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-nailong-deep">
+                  {data.announcement.author_id === data.profile.id
+                    ? "你贴在小屋的便签"
+                    : `${life.partner?.nickname ?? "TA"} 给你留的小纸条`}
+                </p>
+                <p className="mt-1 text-sm font-bold text-brown">{data.announcement.title}</p>
+                <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6 text-brown">
+                  {data.announcement.content}
+                </p>
+              </div>
+            </div>
+            <form action={dismissCoupleNoteAction}>
+              <input type="hidden" name="id" value={data.announcement.id} />
+              <button
+                type="submit"
+                title="收起这张便签"
+                aria-label="收起这张便签"
+                className="flex size-8 shrink-0 items-center justify-center rounded-full bg-white/80 text-muted hover:text-brown"
+              >
+                <X className="size-4" />
+              </button>
+            </form>
           </div>
-        </Card>
-      )}
+        ) : (
+          <div className="flex items-center gap-2 text-xs font-bold text-nailong-deep">
+            <MessageSquareHeart className="size-4 text-orange" />
+            <span>小屋冰箱贴 · 随时给 {life.partner?.nickname ?? "TA"} 留一张置顶便签</span>
+          </div>
+        )}
+        <details className="mt-2.5">
+          <summary className="inline-flex cursor-pointer items-center gap-1 text-xs font-bold text-nailong-deep">
+            {data.announcement ? "换一张新便签" : `给 ${life.partner?.nickname ?? "TA"} 贴一张便签`}
+            <ChevronDown className="size-3.5" />
+          </summary>
+          <form action={postCoupleNoteAction} className="mt-3 grid gap-2.5 rounded-2xl bg-white/85 p-3">
+            <input
+              name="title"
+              maxLength={80}
+              placeholder={`例如：给 ${life.partner?.nickname ?? "宝贝"} 的提醒`}
+              className="field py-2 text-sm"
+            />
+            <textarea
+              name="content"
+              maxLength={1000}
+              required
+              placeholder="写下一句让 TA 打开小屋就能看到的话…"
+              className="field min-h-20 text-sm"
+            />
+            <SubmitButton pendingText="正在贴上…">贴上小屋冰箱贴</SubmitButton>
+          </form>
+        </details>
+      </Card>
 
-      <HomeJournal
-        today={data.today}
-        moods={life.recentMoods}
-        mood={life.mood}
-        note={life.note?.content}
-        partner={life.partner?.nickname}
-        partnerMood={life.coupleMoods.find(item => item.user_id === life.partner?.id)}
-        partnerNote={life.coupleNotes.find(item => item.user_id === life.partner?.id)?.content}
-        letter={life.response && (
+      {(() => {
+        const partnerMood = life.coupleMoods.find((item) => item.user_id === life.partner?.id);
+        const partnerNoteRow = life.coupleNotes.find((item) => item.user_id === life.partner?.id) ?? null;
+        const partnerMoodResponse = partnerMood
+          ? (life.coupleMoodResponses?.find((item) => item.mood_id === partnerMood.id) ?? null)
+          : null;
+        return (
+          <HomeJournal
+            today={data.today}
+            moods={life.recentMoods}
+            mood={life.mood}
+            note={life.note?.content}
+            ownNote={life.note}
+            partner={life.partner?.nickname}
+            partnerMood={partnerMood}
+            partnerMoodResponse={partnerMoodResponse}
+            partnerNote={partnerNoteRow?.content}
+            partnerNoteRow={partnerNoteRow}
+            canRewardPartnerMood={isAdmin && life.partner?.role !== "admin"}
+            letter={life.response && (
             <MoodLetter key={life.response.updated_at} receipt={`${data.profile.id}:${life.response.id}:${life.response.updated_at}`} sender={life.responseFrom?.nickname ?? life.partner?.nickname ?? "TA"}>
               <p className="whitespace-pre-wrap break-words text-lg font-bold">{life.response.content}</p>
               {life.response.coin_reward > 0 && <p className="mt-2 text-sm text-muted">还偷偷塞给你 <Coin value={life.response.coin_reward} className="text-sm" /></p>}
@@ -277,7 +334,9 @@ export default async function HomePage({
             </details>
           </Card>}
         </>}
-      />
+          />
+        );
+      })()}
     </main>
   );
 }

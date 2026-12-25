@@ -3,6 +3,7 @@
 import { safeReturnTo } from "@/lib/url-safety";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { requireAdmin, requireUser } from "@/lib/auth";
@@ -10,6 +11,19 @@ import { loginErrorMessage } from "@/lib/login-error";
 import { getCheckinWindow } from "@/lib/checkin-windows";
 import { wgs84ToGcj02 } from "@/lib/geo";
 import { dateInShanghai } from "@/lib/life";
+import {
+  derivePushClaimToken,
+  derivePushPruneToken,
+  hashPushEndpoint,
+  isAllowedWebPushEndpoint,
+  isPushChannelConfigured,
+  maskBarkUrl,
+  normalizeBarkUrl,
+  notifyLinkedPartner,
+  sealPushValue,
+  type PushPayload,
+} from "@/lib/push-notify";
+import { REPORT_REACTION_MAP } from "@/lib/report-tags";
 import { deleteConfirmedOrphans } from "@/lib/storage-admin";
 import type {
   CheckinType,
@@ -18,6 +32,7 @@ import type {
   ProductCategory,
   ProductStatus,
   ProductType,
+  ReportReactionEmoji,
   ReportTag,
   WishCategory,
   WishStatus,
@@ -27,7 +42,10 @@ const imageTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
 const maxImageSize = 5 * 1024 * 1024;
 
 function target(path: string, kind: "ok" | "error", message: string) {
-  return `${path}${path.includes("?") ? "&" : "?"}${kind}=${encodeURIComponent(message)}`;
+  const hashIndex = path.indexOf("#");
+  const base = hashIndex >= 0 ? path.slice(0, hashIndex) : path;
+  const hash = hashIndex >= 0 ? path.slice(hashIndex) : "";
+  return `${base}${base.includes("?") ? "&" : "?"}${kind}=${encodeURIComponent(message)}${hash}`;
 }
 
 function errorText(error: unknown) {
@@ -73,6 +91,10 @@ function errorText(error: unknown) {
       "这次回应已经发过奖励，之后只能修改文字，不能重复改动奖励。",
     MYSTERY_NOT_READY: "奶龙还在准备这个惊喜，请再等一下。",
     MYSTERY_ALREADY_REVEALED: "这个惊喜已经揭晓，不能再修改啦。",
+    PARTNER_REQUIRED: "请先在系统设置中绑定情侣双方账号。",
+    CANNOT_RESPOND_SELF: "不能给自己的心情写回信哦。",
+    NOTE_NOT_FOUND: "没有找到这句今日留言。",
+    INVALID_NOTE: "请检查小纸条标题和内容字数。",
     REPORT_PAIR_REQUIRED: "请先在情侣设置中绑定双方账号。",
     REPORT_TOO_FREQUENT: "刚刚报备过啦，30 秒后再来～",
     AUTH_REQUIRED: "请先登录再进行操作。",
@@ -131,6 +153,14 @@ export async function logoutAction() {
 }
 
 type Client = Awaited<ReturnType<typeof createClient>>;
+
+function schedulePartnerPush(supabase: Client, payload: PushPayload) {
+  try {
+    after(() => notifyLinkedPartner(supabase, payload));
+  } catch {
+    void notifyLinkedPartner(supabase, payload);
+  }
+}
 
 async function currentImage(client: Client, table: "products" | "places" | "wishes", id?: string | null) {
   if (!id) return null;
@@ -211,6 +241,14 @@ export async function submitCheckinAction(formData: FormData) {
     }
     reward = Number((data as { meal_reward?: number } | null)?.meal_reward ?? 0);
     totalReward = Number((data as { reward?: number } | null)?.reward ?? 0);
+    if (data?.idempotent !== true) {
+      schedulePartnerPush(supabase, {
+        title: `${profile.nickname} 完成了${checkinType === "lunch" ? "午间" : "晚间"}${isMakeup ? "补签" : "吃饭签到"}`,
+        body: isMakeup ? "补上了一餐好好吃饭的记录～" : "按时吃饭打卡啦，点开看看今天吃了什么～",
+        url: "/checkin",
+        tag: `checkin-${checkinDate.data}-${checkinType}`,
+      });
+    }
   } catch (error) {
     if (uploadedPath) {
       const supabase = await createClient();
@@ -244,6 +282,12 @@ export async function redeemAction(formData: FormData) {
     p_request_id: requestId.data,
   });
   if (error) redirect(target(`/shop/${id.data}`, "error", errorText(error)));
+  schedulePartnerPush(supabase, {
+    title: `${profile.nickname} 发起了兑换申请`,
+    body: "快回小屋看看 TA 想要什么小奖励吧～",
+    url: "/admin/orders",
+    tag: "order-new",
+  });
   revalidatePath("/");
   revalidatePath("/orders");
   redirect(
@@ -439,6 +483,17 @@ export async function processOrderAction(formData: FormData) {
     redirect(
       target(`/admin/orders/${parsed.data.id}`, "error", errorText(error)),
     );
+  schedulePartnerPush(supabase, {
+    title: "你的兑换状态更新啦",
+    body:
+      parsed.data.action === "approve"
+        ? "兑换已批准，准备兑现啦～"
+        : parsed.data.action === "complete"
+          ? "这份小奖励已经兑现完成 ❤️"
+          : "兑换已退回，奶龙币已返还。",
+    url: `/orders/${parsed.data.id}`,
+    tag: `order-${parsed.data.id}`,
+  });
   revalidatePath("/");
   revalidatePath("/wallet");
   revalidatePath("/orders");
@@ -485,97 +540,45 @@ export async function adjustWalletAction(formData: FormData) {
   redirect(target("/admin/wallet", "ok", "奶龙币和对应流水已经一起更新。"));
 }
 
-export async function saveAnnouncementAction(formData: FormData) {
-  await requireAdmin();
+export async function postCoupleNoteAction(formData: FormData) {
+  const { profile } = await requireUser();
   const parsed = z
     .object({
       title: z.string().trim().min(1).max(80),
       content: z.string().trim().min(1).max(1000),
     })
     .safeParse({
-      title: formData.get("title"),
+      title: formData.get("title") || `${profile.nickname}的小纸条`,
       content: formData.get("content"),
     });
-  if (!parsed.success)
-    redirect(
-      target("/admin/announcements", "error", "标题和留言内容不能为空。"),
-    );
-  const supabase = await createClient();
-  const { error } = await supabase
-    .from("announcements")
-    .insert({ ...parsed.data, is_active: true });
-  if (error)
-    redirect(target("/admin/announcements", "error", errorText(error)));
-  revalidatePath("/");
-  redirect(target("/admin/announcements", "ok", "新的小纸条已经发布。"));
-}
-
-export async function toggleAnnouncementAction(formData: FormData) {
-  await requireAdmin();
-  const parsed = z
-    .object({ id: z.uuid(), active: z.enum(["true", "false"]) })
-    .safeParse({ id: formData.get("id"), active: formData.get("active") });
-  if (!parsed.success)
-    redirect(target("/admin/announcements", "error", "留言参数不正确。"));
-  const supabase = await createClient();
-  const { error } = await supabase
-    .from("announcements")
-    .update({ is_active: parsed.data.active === "true" })
-    .eq("id", parsed.data.id);
-  if (error)
-    redirect(target("/admin/announcements", "error", errorText(error)));
-  revalidatePath("/");
-  redirect(target("/admin/announcements", "ok", "留言状态已经更新。"));
-}
-
-export async function saveReleaseAction(formData: FormData) {
-  await requireAdmin();
-  const parsed = z.object({
-    id: z.union([z.uuid(), z.literal("")]),
-    version: z.string().trim().min(1).max(40),
-    title: z.string().trim().min(1).max(120),
-    content: z.string().trim().min(1).max(5000),
-    status: z.enum(["draft", "published", "disabled", "closed"]),
-    is_forced: z.boolean(),
-  }).safeParse({
-    id: formData.get("id") || "",
-    version: formData.get("version"),
-    title: formData.get("title"),
-    content: formData.get("content"),
-    status: formData.get("status"),
-    is_forced: formData.get("is_forced") === "on",
-  });
-  if (!parsed.success) redirect(target("/admin/releases", "error", "请检查版本号、标题和正文。"));
-  const { id, ...values } = parsed.data;
-  const supabase = await createClient();
-  const publishedAt = values.status === "published" ? new Date().toISOString() : null;
-  let error;
-  if (id) {
-    const existing = await supabase.from("release_announcements")
-      .select("published_at").eq("id", id).maybeSingle();
-    if (existing.error || !existing.data) redirect(target("/admin/releases", "error", "没有找到这条公告。"));
-    ({ error } = await supabase.from("release_announcements")
-      .update({ ...values, published_at: existing.data.published_at ?? publishedAt })
-      .eq("id", id));
-  } else {
-    ({ error } = await supabase.from("release_announcements")
-      .insert({ ...values, published_at: publishedAt }));
+  if (!parsed.success) {
+    redirect(target("/#note-board", "error", "小纸条内容不能为空。"));
   }
-  if (error) redirect(target("/admin/releases", "error", error.message.includes("duplicate key") ? "版本标识已存在。" : errorText(error)));
-  revalidatePath("/", "layout");
-  redirect(target("/admin/releases", "ok", "版本公告已保存。"));
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("post_couple_note", {
+    p_title: parsed.data.title,
+    p_content: parsed.data.content,
+  });
+  if (error) redirect(target("/#note-board", "error", errorText(error)));
+  schedulePartnerPush(supabase, {
+    title: `${profile.nickname} 在小屋贴了张新纸条`,
+    body: parsed.data.content.slice(0, 80),
+    url: "/#note-board",
+    tag: "couple-note",
+  });
+  revalidatePath("/");
+  redirect(target("/#note-board", "ok", "小纸条已经贴好啦。"));
 }
 
-export async function acknowledgeReleaseAction(id: string) {
+export async function dismissCoupleNoteAction(formData: FormData) {
   await requireUser();
-  const parsed = z.uuid().safeParse(id);
-  if (!parsed.success) throw new Error("INVALID_RELEASE_ID");
+  const id = z.uuid().safeParse(formData.get("id"));
+  if (!id.success) redirect(target("/", "error", "没有找到这张小纸条。"));
   const supabase = await createClient();
-  const { error } = await supabase.rpc("acknowledge_release", { p_announcement_id: parsed.data });
-  if (error?.message.includes("RELEASE_NOT_AVAILABLE")) return false;
-  if (error) throw new Error(errorText(error));
-  revalidatePath("/", "layout");
-  return true;
+  const { error } = await supabase.rpc("dismiss_couple_note", { p_id: id.data });
+  if (error) redirect(target("/", "error", errorText(error)));
+  revalidatePath("/");
+  redirect(target("/", "ok", "这张小纸条已收进回忆。"));
 }
 
 export async function updateSettingsAction(formData: FormData) {
@@ -647,12 +650,17 @@ export async function saveMoodAction(formData: FormData) {
   if (error) redirect(target(returnTo, "error", errorText(error)));
   const result = data as { rewarded?: boolean; reward?: number } | null;
   const rewarded = Boolean(result?.rewarded);
+  const todayStr = dateInShanghai();
+  schedulePartnerPush(supabase, {
+    title: parsed.data.date === todayStr ? "TA 刚刚记录了今天的心情" : `TA 更新了 ${parsed.data.date} 的心情`,
+    body: parsed.data.note ? parsed.data.note.slice(0, 80) : "快来看看 TA 感觉怎么样～",
+    url: parsed.data.date === todayStr ? "/#mood" : `/calendar/${parsed.data.date}`,
+    tag: `couple-mood-${parsed.data.date}`,
+  });
   revalidatePath("/");
   revalidatePath("/calendar");
-  revalidatePath("/admin/moods");
   revalidatePath("/wallet");
   revalidatePath("/calendar/[date]", "page");
-  revalidatePath("/daily/[date]", "page");
   redirect(
     target(
       returnTo,
@@ -665,10 +673,11 @@ export async function saveMoodAction(formData: FormData) {
 }
 
 export async function respondToMoodAction(formData: FormData) {
-  await requireAdmin();
+  const { profile } = await requireUser();
+  const returnTo = safeReturnTo(formData.get("return_to"), "/");
   const responseContent =
-    String(formData.get("content") || "").trim() ||
-    String(formData.get("quick_content") || "").trim();
+    String(formData.get("quick_content") || "").trim() ||
+    String(formData.get("content") || "").trim();
   const parsed = z
     .object({
       moodId: z.uuid(),
@@ -678,26 +687,74 @@ export async function respondToMoodAction(formData: FormData) {
     .safeParse({
       moodId: formData.get("mood_id"),
       content: responseContent,
-      reward: formData.get("coin_reward") || 0,
+      reward: profile.role === "admin" ? formData.get("coin_reward") || 0 : 0,
     });
-  if (!parsed.success)
-    redirect(
-      target("/admin/moods", "error", "请填写回应内容，并检查奖励数量。"),
-    );
+  if (!parsed.success) {
+    redirect(target(returnTo, "error", "请填写 1～300 字的回应内容。"));
+  }
   const supabase = await createClient();
   const { error } = await supabase.rpc("respond_to_mood", {
     p_mood_id: parsed.data.moodId,
     p_content: parsed.data.content,
     p_coin_reward: parsed.data.reward,
   });
-  if (error) redirect(target("/admin/moods", "error", errorText(error)));
+  if (error) redirect(target(returnTo, "error", errorText(error)));
+  const { data: moodRow } = await supabase
+    .from("moods")
+    .select("mood_date")
+    .eq("id", parsed.data.moodId)
+    .maybeSingle();
+  const moodDate = (moodRow as { mood_date?: string } | null)?.mood_date;
+  schedulePartnerPush(supabase, {
+    title: `${profile.nickname} 回应了你的心情`,
+    body: parsed.data.content.slice(0, 80),
+    url: moodDate && moodDate !== dateInShanghai() ? `/calendar/${moodDate}` : "/#mood",
+    tag: `mood-response-${parsed.data.moodId}`,
+  });
   revalidatePath("/");
   revalidatePath("/calendar");
-  revalidatePath("/admin/moods");
   revalidatePath("/wallet");
   revalidatePath("/calendar/[date]", "page");
-  revalidatePath("/daily/[date]", "page");
-  redirect(target("/admin/moods", "ok", "回应已经送到她的首页。"));
+  redirect(target(returnTo, "ok", "回应已经送给 TA 啦 ❤️"));
+}
+
+export async function replyToDailyNoteAction(formData: FormData) {
+  const { profile } = await requireUser();
+  const returnTo = safeReturnTo(formData.get("return_to"), "/");
+  const parsed = z
+    .object({
+      noteId: z.uuid(),
+      reply: z.string().trim().min(1).max(200),
+    })
+    .safeParse({
+      noteId: formData.get("note_id"),
+      reply: formData.get("reply"),
+    });
+  if (!parsed.success) {
+    redirect(target(returnTo, "error", "回复需要是 1～200 个字。"));
+  }
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("reply_to_daily_note", {
+    p_note_id: parsed.data.noteId,
+    p_reply: parsed.data.reply,
+  });
+  if (error) redirect(target(returnTo, "error", errorText(error)));
+  const { data: noteRow } = await supabase
+    .from("daily_notes")
+    .select("note_date")
+    .eq("id", parsed.data.noteId)
+    .maybeSingle();
+  const noteDate = (noteRow as { note_date?: string } | null)?.note_date;
+  schedulePartnerPush(supabase, {
+    title: `${profile.nickname} 回复了你的今日一句`,
+    body: parsed.data.reply.slice(0, 80),
+    url: noteDate && noteDate !== dateInShanghai() ? `/calendar/${noteDate}` : "/#daily-note",
+    tag: `daily-note-reply-${parsed.data.noteId}`,
+  });
+  revalidatePath("/");
+  revalidatePath("/calendar");
+  revalidatePath("/calendar/[date]", "page");
+  redirect(target(returnTo, "ok", "已经回复 TA 的今日一句啦。"));
 }
 
 export async function saveDailyNoteAction(formData: FormData) {
@@ -723,10 +780,17 @@ export async function saveDailyNoteAction(formData: FormData) {
     { onConflict: "user_id,note_date" },
   );
   if (error) redirect(target(returnTo, "error", errorText(error)));
+  if (parsed.data.date === dateInShanghai()) {
+    schedulePartnerPush(supabase, {
+      title: `${profile.nickname} 写下了今日一句`,
+      body: parsed.data.content.slice(0, 80),
+      url: "/#daily-note",
+      tag: "daily-note",
+    });
+  }
   revalidatePath("/");
   revalidatePath("/calendar");
   revalidatePath("/calendar/[date]", "page");
-  revalidatePath("/daily/[date]", "page");
   redirect(target(returnTo, "ok", "这句话已经留在今天啦。"));
 }
 
@@ -803,7 +867,6 @@ export async function saveCalendarEventAction(formData: FormData) {
   revalidatePath("/admin/calendar");
   revalidatePath("/story");
   revalidatePath("/calendar/[date]", "page");
-  revalidatePath("/daily/[date]", "page");
   redirect(
     target(
       returnTo,
@@ -850,7 +913,6 @@ export async function deleteCalendarEventAction(formData: FormData) {
   revalidatePath("/admin/calendar");
   revalidatePath("/story");
   revalidatePath("/calendar/[date]", "page");
-  revalidatePath("/daily/[date]", "page");
   redirect(target(returnTo, "ok", "这个纪念日已经删除。"));
 }
 
@@ -954,7 +1016,6 @@ export async function saveMemoryPhotosAction(formData: FormData) {
   revalidatePath("/memories");
   revalidatePath("/story");
   revalidatePath("/calendar/[date]", "page");
-  revalidatePath("/daily/[date]", "page");
   redirect(target(returnTo, "ok", `${files.length} 张照片已经放进这一天啦。`));
 }
 
@@ -990,7 +1051,6 @@ export async function deleteMemoryPhotoAction(formData: FormData) {
   revalidatePath("/story");
   revalidatePath("/profile/recently-deleted");
   revalidatePath("/calendar/[date]", "page");
-  revalidatePath("/daily/[date]", "page");
   redirect(target(returnTo, "ok", "这张照片已移到最近删除，可在 30 天内恢复。"));
 }
 
@@ -1060,6 +1120,16 @@ export async function saveWishAction(formData: FormData) {
     }
     if (uploadedImage && previousImage && previousImage !== uploadedImage) {
       await removeImage(supabase, "life-images", previousImage);
+    }
+    if (!parsed.data.id || stampedWish) {
+      schedulePartnerPush(supabase, {
+        title: stampedWish
+          ? `${profile.nickname} 标记了一个心愿已实现 ❤️`
+          : `${profile.nickname} 许下了一个新心愿 ✨`,
+        body: parsed.data.title.slice(0, 80),
+        url: "/wishes",
+        tag: stampedWish ? `wish-done-${stampedWish}` : "wish-new",
+      });
     }
   } catch (error) {
     if (uploadedImage) {
@@ -1204,7 +1274,8 @@ export async function prepareMysteryOrderAction(formData: FormData) {
       message: formData.get("admin_message") || "",
     });
   if (!parsed.success)
-    redirect(target("/admin/mysteries", "error", "请填写惊喜名称和真实内容。"));
+    redirect(target("/admin/orders", "error", "请填写惊喜名称和真实内容。"));
+  const orderTarget = `/admin/orders/${parsed.data.orderId}`;
   const supabase = await createClient();
   const { error } = await supabase.rpc("prepare_mystery_order", {
     p_order_id: parsed.data.orderId,
@@ -1213,10 +1284,11 @@ export async function prepareMysteryOrderAction(formData: FormData) {
     p_admin_message: parsed.data.message,
     p_reveal_image_url: null,
   });
-  if (error) redirect(target("/admin/mysteries", "error", errorText(error)));
+  if (error) redirect(target(orderTarget, "error", errorText(error)));
   revalidatePath("/orders", "layout");
+  revalidatePath(orderTarget);
   redirect(
-    target("/admin/mysteries", "ok", "惊喜准备好了，她现在可以亲手揭晓。"),
+    target(orderTarget, "ok", "惊喜准备好了，她现在可以亲手揭晓。"),
   );
 }
 
@@ -1321,33 +1393,33 @@ export async function deletePlaceAction(formData: FormData) {
 export async function updateStorageWarningAction(formData: FormData) {
   await requireAdmin();
   const warningMb = z.coerce.number().int().min(50).max(100000).safeParse(formData.get("warning_mb"));
-  if (!warningMb.success) redirect(target("/admin/storage", "error", "提醒阈值需要是 50～100000 MB。"));
+  if (!warningMb.success) redirect(target("/admin/settings", "error", "提醒阈值需要是 50～100000 MB。") + "#storage");
   const supabase = await createClient();
   const { error } = await supabase.from("system_settings").update({ value: warningMb.data }).eq("key", "warning_storage_mb");
-  if (error) redirect(target("/admin/storage", "error", errorText(error)));
-  revalidatePath("/admin/storage");
-  redirect(target("/admin/storage", "ok", "存储提醒阈值已更新。"));
+  if (error) redirect(target("/admin/settings", "error", errorText(error)) + "#storage");
+  revalidatePath("/admin/settings");
+  redirect(target("/admin/settings", "ok", "存储提醒阈值已更新。") + "#storage");
 }
 
 export async function cleanupOrphanStorageAction(formData: FormData) {
   await requireAdmin();
-  if (formData.get("confirmation") !== "DELETE_ORPHANS") redirect(target("/admin/storage", "error", "请先确认清理操作。"));
+  if (formData.get("confirmation") !== "DELETE_ORPHANS") redirect(target("/admin/settings", "error", "请先确认清理操作。") + "#storage");
   let result;
   try {
     result = await deleteConfirmedOrphans(new Set(formData.getAll("candidate").map(String)));
   } catch (error) {
-    redirect(target("/admin/storage", "error", errorText(error)));
+    redirect(target("/admin/settings", "error", errorText(error)) + "#storage");
   }
-  revalidatePath("/admin/storage");
-  redirect(target("/admin/storage", result.failed ? "error" : "ok", `已清理 ${result.removed} 个，跳过 ${result.skipped} 个，未确认 ${result.failed} 个。`));
+  revalidatePath("/admin/settings");
+  redirect(target("/admin/settings", result.failed ? "error" : "ok", `已清理 ${result.removed} 个，跳过 ${result.skipped} 个，未确认 ${result.failed} 个。`) + "#storage");
 }
 
 export async function cleanupExpiredTrashAction(formData: FormData) {
   await requireAdmin();
-  if (formData.get("confirmation") !== "DELETE_EXPIRED_TRASH") redirect(target("/admin/storage", "error", "请先确认清理操作。"));
+  if (formData.get("confirmation") !== "DELETE_EXPIRED_TRASH") redirect(target("/admin/settings", "error", "请先确认清理操作。") + "#storage");
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("purge_expired_house_trash");
-  if (error || !data) redirect(target("/admin/storage", "error", "清理失败，请核对数据库迁移。"));
+  if (error || !data) redirect(target("/admin/settings", "error", "清理失败，请核对数据库迁移。") + "#storage");
   let failed = 0;
   for (const [bucket, paths] of [["life-images", data.life], ["report-images", data.reports]] as const) {
     for (let i = 0; i < paths.length; i += 100) {
@@ -1358,10 +1430,10 @@ export async function cleanupExpiredTrashAction(formData: FormData) {
       } catch { failed += batch.length; }
     }
   }
-  revalidatePath("/admin/storage");
+  revalidatePath("/admin/settings");
   revalidatePath("/profile/recently-deleted");
-  redirect(target("/admin/storage", failed ? "error" : "ok",
-    `已清理 ${data.count} 条过期记录。` + (failed ? `${failed} 个文件未确认删除，请稍后复查孤立文件。` : "")));
+  redirect(target("/admin/settings", failed ? "error" : "ok",
+    `已清理 ${data.count} 条过期记录。` + (failed ? `${failed} 个文件未确认删除，请稍后复查孤立文件。` : "")) + "#storage");
 }
 
 export async function restoreDeletedItemAction(formData: FormData) {
@@ -1387,7 +1459,6 @@ export async function restoreDeletedItemAction(formData: FormData) {
   revalidatePath("/calendar");
   revalidatePath("/story");
   revalidatePath("/calendar/[date]", "page");
-  revalidatePath("/daily/[date]", "page");
   redirect(target("/profile/recently-deleted", "ok", "已经恢复到原来的位置。"));
 }
 
@@ -1527,8 +1598,19 @@ export async function submitReportAction(
     const todayTotal = Number(payload.today_total ?? 0);
 
     revalidatePath("/report");
+    revalidatePath("/memories");
+    revalidatePath("/calendar/[date]", "page");
     revalidatePath("/");
     revalidatePath("/wallet");
+
+    if (payload.replayed !== true) {
+      schedulePartnerPush(supabase, {
+        title: `${profile.nickname} 刚刚向你报备啦`,
+        body: parsed.data.note || address || "拍了一张此刻的照片，点开看看～",
+        url: "/report",
+        tag: "couple-report",
+      });
+    }
 
     return {
       ok: true,
@@ -1573,7 +1655,180 @@ export async function deleteReportAction(formData: FormData) {
     .eq("user_id", profile.id);
   if (error) redirect(target("/report", "error", errorText(error)));
   revalidatePath("/report");
+  revalidatePath("/memories");
+  revalidatePath("/calendar/[date]", "page");
   revalidatePath("/");
   revalidatePath("/profile/recently-deleted");
   redirect(target("/report", "ok", "这条报备已移入最近删除，30 天内可恢复。"));
+}
+
+const reportReactionEmojis = ["received", "hug", "pat", "eat", "safe", "heart"] as const;
+
+export async function reactToReportAction(formData: FormData) {
+  const { profile } = await requireUser();
+  const returnTo = safeReturnTo(formData.get("return_to"), "/report");
+  const parsed = z
+    .object({
+      reportId: z.uuid(),
+      emoji: z.union([z.literal(""), z.enum(reportReactionEmojis)]),
+      comment: z.string().trim().max(100).optional().default(""),
+    })
+    .safeParse({
+      reportId: formData.get("report_id"),
+      emoji: formData.get("emoji") ?? "",
+      comment: formData.get("comment") ?? "",
+    });
+  if (!parsed.success) {
+    redirect(target(returnTo, "error", "贴贴或回复格式不正确。"));
+  }
+  const fromReplyBox = formData.get("from_reply_box") === "1";
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("save_report_reaction", {
+    p_report_id: parsed.data.reportId,
+    p_emoji: parsed.data.emoji || null,
+    p_comment: parsed.data.comment || null,
+    p_keep_comment: !fromReplyBox,
+  });
+  if (error) redirect(target(returnTo, "error", errorText(error)));
+
+  if (parsed.data.emoji) {
+    const { data: reportRow } = await supabase
+      .from("couple_reports")
+      .select("user_id")
+      .eq("id", parsed.data.reportId)
+      .maybeSingle();
+    const authorId = (reportRow as { user_id?: string } | null)?.user_id;
+    if (authorId && authorId !== profile.id) {
+      const meta = REPORT_REACTION_MAP[parsed.data.emoji as ReportReactionEmoji];
+      schedulePartnerPush(supabase, {
+        title: `${profile.nickname} 给你的报备点了「${meta.label} ${meta.emoji}」`,
+        body: parsed.data.comment || `${meta.emoji} ${meta.label}`,
+        url: "/report#reports",
+        tag: `report-react-${parsed.data.reportId}`,
+      });
+    }
+  }
+  revalidatePath("/report");
+  revalidatePath("/calendar/[date]", "page");
+  redirect(target(returnTo, "ok", parsed.data.emoji ? "互动已送达 ❤️" : "已取消贴纸回应。"));
+}
+
+export async function savePushSubscriptionAction(input: {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  userAgent?: string;
+}): Promise<{ ok: boolean; message: string }> {
+  const { profile } = await requireUser();
+  if (!isPushChannelConfigured()) {
+    return { ok: false, message: "服务端尚未配置推送密封密钥。" };
+  }
+  if (!isAllowedWebPushEndpoint(input.endpoint)) {
+    return { ok: false, message: "不支持的浏览器推送服务地址。" };
+  }
+  const parsed = z
+    .object({
+      endpoint: z.string().max(1000),
+      p256dh: z.string().min(16).max(256),
+      auth: z.string().min(8).max(128),
+      userAgent: z.string().max(300).optional(),
+    })
+    .safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, message: "推送订阅凭证不完整。" };
+  }
+  const endpointHash = hashPushEndpoint(parsed.data.endpoint);
+  const sealedTarget = sealPushValue(
+    JSON.stringify({
+      endpoint: parsed.data.endpoint,
+      p256dh: parsed.data.p256dh,
+      auth: parsed.data.auth,
+    }),
+    `push-sub:${profile.id}`,
+  );
+  const { tokenHash } = derivePushPruneToken(endpointHash, profile.id);
+  const claim = derivePushClaimToken(parsed.data.endpoint);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("register_push_subscription", {
+    p_endpoint_hash: endpointHash,
+    p_sealed_target: sealedTarget,
+    p_prune_token_hash: tokenHash,
+    p_claim_token_hash: claim.tokenHash,
+    p_claim_token: claim.token,
+    p_user_agent: parsed.data.userAgent ?? null,
+  });
+  if (error) return { ok: false, message: errorText(error) };
+  revalidatePath("/profile");
+  return { ok: true, message: "已开启本设备桌面推送提醒。" };
+}
+
+export async function syncDevicePushOwnerAction(
+  endpoint: string,
+): Promise<{ status: "owned" | "evicted" | "unregistered" }> {
+  await requireUser();
+  if (!isPushChannelConfigured() || !isAllowedWebPushEndpoint(endpoint)) {
+    return { status: "unregistered" };
+  }
+  const endpointHash = hashPushEndpoint(endpoint);
+  const claim = derivePushClaimToken(endpoint);
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("sync_device_push_owner", {
+    p_endpoint_hash: endpointHash,
+    p_claim_token: claim.token,
+  });
+  if (error || (data !== "owned" && data !== "evicted")) {
+    return { status: "unregistered" };
+  }
+  return { status: data };
+}
+
+export async function removePushSubscriptionAction(endpoint: string): Promise<{ ok: boolean; message?: string }> {
+  const { profile } = await requireUser();
+  const endpointHash = hashPushEndpoint(endpoint);
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("push_subscriptions")
+    .delete()
+    .eq("user_id", profile.id)
+    .eq("endpoint_hash", endpointHash);
+  if (error) return { ok: false, message: errorText(error) };
+  revalidatePath("/profile");
+  return { ok: true };
+}
+
+export async function saveBarkChannelAction(formData: FormData) {
+  const { profile } = await requireUser();
+  const raw = String(formData.get("bark_url") ?? "").trim();
+  const normalized = normalizeBarkUrl(raw);
+  if (raw && !normalized) {
+    redirect(
+      target(
+        "/profile",
+        "error",
+        "请填写官方 HTTPS Bark 推送地址（https://api.day.app/你的设备码）。",
+      ),
+    );
+  }
+  if (normalized && !isPushChannelConfigured()) {
+    redirect(target("/profile", "error", "服务端尚未配置 PUSH_SEAL_SECRET 或 VAPID_PRIVATE_KEY。"));
+  }
+  const sealedBark = normalized ? sealPushValue(normalized, `bark-url:${profile.id}`) : null;
+  const barkHint = normalized ? maskBarkUrl(normalized) : null;
+  const supabase = await createClient();
+  const { error } = await supabase.from("user_notification_channels").upsert({
+    user_id: profile.id,
+    sealed_bark_url: sealedBark,
+    bark_hint: barkHint,
+    enabled: Boolean(sealedBark),
+    updated_at: new Date().toISOString(),
+  });
+  if (error) redirect(target("/profile", "error", errorText(error)));
+  revalidatePath("/profile");
+  redirect(
+    target(
+      "/profile",
+      "ok",
+      normalized ? "离线推送通道已加密保存，TA 发报备或留言时会提醒你。" : "已关闭 Bark 离线推送。",
+    ),
+  );
 }

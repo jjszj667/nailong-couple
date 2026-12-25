@@ -82,11 +82,11 @@ try {
       await page.locator('.feedback-stage[data-kind="redeem"]').waitFor();
     });
     await record(`upload client compression ${width}px`, async () => {
-      await page.locator('input[type="file"]').first().setInputFiles(path.resolve('public/nailong/nailong-3d.png'));
+      await page.locator('input[type="file"]').first().setInputFiles(path.resolve('public/nailong/nailong-3d.webp'));
       await page.locator('.upload-zone[data-ready="true"]').first().waitFor();
       const file = await page.locator('input[type="file"]').first().evaluate(el => ({ type: el.files[0].type, size: el.files[0].size }));
       assert.ok(file.type.startsWith("image/") && file.size > 0);
-      await page.locator('input[type="file"]').last().setInputFiles([path.resolve('public/nailong/nailong-3d.png'), path.resolve('public/nailong/coin-3d.png')]);
+      await page.locator('input[type="file"]').last().setInputFiles([path.resolve('public/nailong/nailong-3d.webp'), path.resolve('public/nailong/coin-3d.webp')]);
       await page.locator('.upload-zone[data-ready="true"]:has(input[multiple])').waitFor();
       assert.equal(await page.locator('input[type="file"]').last().evaluate(el => el.files.length), 2);
     });

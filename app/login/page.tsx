@@ -1,4 +1,5 @@
 import { UpdateNotice } from "@/components/release-popup";
+import { PushDeviceGuard } from "@/components/push-settings-card";
 import { NailongCompanion } from "@/components/nailong-companion";
 import { redirect } from "next/navigation";
 import { GlassInput } from "@/components/liquid-glass/glass-input";
@@ -21,6 +22,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
 
   return (
     <main className="login-page">
+      <PushDeviceGuard userId={null} />
       <header className="welcome-bar"><Brand /><SkySwitch /></header>
       <section className="welcome-stage">
           <div className="companion-island">

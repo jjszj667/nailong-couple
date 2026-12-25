@@ -47,17 +47,6 @@
   .mobile-nav a:active > svg { scale: 1.2; }
   .mobile-nav a:active { background: #ffe8a180; }
   .pill-button:active,.submit-button:active { scale: .95; }
-  .birthday-art { animation: mobile-arrival 720ms var(--motion-spring) both; }
-  .birthday-art-star { animation: mobile-spark 5s ease-in-out 2; }
-  .birthday-art-heart { animation: mobile-heart 5.6s ease-in-out 2; }
-  .birthday-surprise:not(.birthday-compact) .birthday-art { order: -1; height: 245px; }
-  .birthday-surprise:not(.birthday-compact) .birthday-companion { width: 210px; height: 210px; }
-  .birthday-compact .birthday-art { order: -1; height: 215px; margin-bottom: 8px; }
-  .birthday-compact .birthday-companion { width: 200px; height: 200px; }
-  .birthday-art .birthday-cake { width: 100px; height: 60px; right: 0; left: auto; bottom: 0; transform: none; }
-  .birthday-art .birthday-icing { width: 100px; height: 18px; }
-  .birthday-art .birthday-candle { left: 46px; top: -26px; height: 28px; }
-  .birthday-art .birthday-cake-heart { top: 24px; left: 38px; font-size: 20px; }
 }
 @media (max-width:479px) {
 
@@ -68,8 +57,8 @@
   .feature-caption { display: block; }
 }
 @media (prefers-reduced-motion:reduce) {
-  html:not([data-motion="full"]) .nailong-art,html:not([data-motion="full"]) .companion-accents > *,html:not([data-motion="full"]) .page-motion,html:not([data-motion="full"]) .birthday-art,html:not([data-motion="full"]) .birthday-art-star,html:not([data-motion="full"]) .birthday-art-heart,html:not([data-motion="full"]) .mobile-nav a > svg,html:not([data-motion="full"]) .mood-character img { animation: none !important; transform: none; }
+  html:not([data-motion="full"]) .nailong-art,html:not([data-motion="full"]) .companion-accents > *,html:not([data-motion="full"]) .page-motion,html:not([data-motion="full"]) .mobile-nav a > svg,html:not([data-motion="full"]) .mood-character img { animation: none !important; transform: none; }
   html:not([data-motion="full"]) .companion-ground { opacity: .5; }
 }
-html[data-motion="lite"] .nailong-art,html[data-motion="lite"] .companion-accents > *,html[data-motion="lite"] .page-motion,html[data-motion="lite"] .birthday-art,html[data-motion="lite"] .birthday-art-star,html[data-motion="lite"] .birthday-art-heart,html[data-motion="lite"] .mobile-nav a > svg,html[data-motion="lite"] .mood-character img { animation: none !important; transform: none; }
+html[data-motion="lite"] .nailong-art,html[data-motion="lite"] .companion-accents > *,html[data-motion="lite"] .page-motion,html[data-motion="lite"] .mobile-nav a > svg,html[data-motion="lite"] .mood-character img { animation: none !important; transform: none; }
 html[data-motion="lite"] .companion-ground { opacity: .5; }

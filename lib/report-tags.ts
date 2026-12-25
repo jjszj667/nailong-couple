@@ -1,4 +1,24 @@
-import type { ReportTag } from "@/types/database";
+import type { ReportReactionEmoji, ReportTag } from "@/types/database";
+
+export const REPORT_REACTIONS: ReadonlyArray<{
+  value: ReportReactionEmoji;
+  label: string;
+  emoji: string;
+}> = [
+  { value: "received", label: "收到啦", emoji: "❤️" },
+  { value: "hug", label: "贴贴", emoji: "🫂" },
+  { value: "pat", label: "摸摸头", emoji: "🥰" },
+  { value: "eat", label: "好好吃饭", emoji: "🍚" },
+  { value: "safe", label: "注意安全", emoji: "🐾" },
+  { value: "heart", label: "想你啦", emoji: "✨" },
+];
+
+export const REPORT_REACTION_MAP: Record<
+  ReportReactionEmoji,
+  { label: string; emoji: string }
+> = Object.fromEntries(
+  REPORT_REACTIONS.map((item) => [item.value, { label: item.label, emoji: item.emoji }]),
+) as Record<ReportReactionEmoji, { label: string; emoji: string }>;
 
 export const REPORT_TAGS: ReadonlyArray<{
   value: ReportTag;

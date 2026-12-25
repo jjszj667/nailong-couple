@@ -64,7 +64,7 @@ function DockNavItem({
 
 export function DesktopNav({ admin }: { admin: boolean }) {
   const route = usePathname();
-  const pathname = route === "/design-preview" ? "/" : route;
+  const pathname = process.env.NODE_ENV === "development" && route === "/design-preview" ? "/" : route;
   const mouseX = useMotionValue(Infinity);
 
   const items = [

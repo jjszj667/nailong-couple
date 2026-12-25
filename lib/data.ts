@@ -1,10 +1,9 @@
 import "server-only";
-import { ALBUM_PAGE_SIZE, albumBoundary, albumPage, readAlbumCursor } from "@/lib/album-page";
-
-import { currentRelease, siteRelease, withSiteRelease } from "@/lib/site-release";
+import { ALBUM_PAGE_SIZE, albumBoundary, albumPage, readAlbumCursor, type AlbumSource } from "@/lib/album-page";
+import { isMissingReportSchemaError } from "@/lib/report-tags";
 
 import { createClient } from "@/lib/supabase/server";
-import { requireAdmin, requireUser, requireVerifiedAuth } from "@/lib/auth";
+import { requireAdmin, requireUser } from "@/lib/auth";
 import { needsCheckinSettlement } from "@/lib/checkin-rules";
 import { dateInShanghai, resolvePartnerProfile } from "@/lib/life";
 import { getCoupleContext, signStorageUrls } from "@/lib/couple-context";
@@ -14,17 +13,18 @@ import type {
   Checkin,
   CheckinDailyResult,
   CheckinSettlementState,
+  CoupleReport,
   DailyNote,
   MemoryPhoto,
   Mood,
   MoodResponse,
   Order,
   OrderEvent,
+  OrderMysteryDetails,
   Product,
   ProductMysteryDetails,
   Profile,
   RelationshipSettings,
-  ReleaseAnnouncement,
   SystemSetting,
   WalletBalance,
   WalletTransaction,
@@ -217,20 +217,27 @@ export async function getCheckinPageData() {
   }
 
   // Two meals per day, covering today plus the 30 most recent settlement days.
-  const [records, settings, settlement] = await Promise.all([
+  const [records, settings, settlement, placesRes] = await Promise.all([
     supabase.from("checkins").select("id,checkin_date,type,checkin_kind,reward_amount")
       .eq("user_id", profile.id).lte("checkin_date", today)
       .order("checkin_date", { ascending: false }).order("type").limit(62),
     supabase.from("system_settings").select("key,value")
       .in("key", ["lunch_reward", "dinner_reward", "daily_complete_reward"]),
     readSettlement(),
+    supabase.from("places").select("place_name,title,place_type")
+      .is("deleted_at", null).order("visit_date", { ascending: false }).limit(30),
   ]);
   if (records.error || settings.error) throw new Error("无法读取签到信息。请稍后重试。");
   const checkins = (records.data ?? []) as Pick<Checkin, "id" | "checkin_date" | "type" | "checkin_kind" | "reward_amount">[];
+  const foodPlaces = ((placesRes.data ?? []) as Array<{ place_name: string; title: string; place_type: string }>)
+    .filter((p) => ["food", "restaurant", "cafe", "date", "other"].includes(p.place_type))
+    .map((p) => p.place_name || p.title)
+    .slice(0, 16);
   return {
     ...settlement, profile, today, checkins,
     todayCheckins: checkins.filter(item => item.checkin_date === today),
     settings: settings.data ?? [],
+    foodPlaces,
   };
 }
 
@@ -246,6 +253,13 @@ export async function getAdminPartnerCheckinData() {
     .slice(0, 10);
   const { partner } = await getCoupleContext();
 
+  const placesRes = await supabase.from("places").select("place_name,title,place_type")
+    .is("deleted_at", null).order("visit_date", { ascending: false }).limit(30);
+  const foodPlaces = ((placesRes.data ?? []) as Array<{ place_name: string; title: string; place_type: string }>)
+    .filter((p) => ["food", "restaurant", "cafe", "date", "other"].includes(p.place_type))
+    .map((p) => p.place_name || p.title)
+    .slice(0, 16);
+
   if (!partner) {
     return {
       partner: null,
@@ -255,6 +269,7 @@ export async function getAdminPartnerCheckinData() {
       streak: 0,
       missedStreak: 0,
       monthCompleteDays: 0,
+      foodPlaces,
     };
   }
 
@@ -292,6 +307,7 @@ export async function getAdminPartnerCheckinData() {
               .length === 2,
         ),
     ).size,
+    foodPlaces,
   };
 }
 
@@ -397,45 +413,6 @@ export async function getWalletData() {
   };
 }
 
-export async function getLatestUnreadRelease() {
-  const user = await requireVerifiedAuth();
-  const supabase = await createClient();
-  const [releaseRes, readsRes] = await Promise.all([
-    supabase.from("release_announcements")
-      .select("*").eq("status", "published").lte("published_at", new Date().toISOString())
-      .order("published_at", { ascending: false }).limit(1).maybeSingle(),
-    supabase.from("release_announcement_reads")
-      .select("announcement_id").eq("user_id", user.id),
-  ]);
-  if (releaseRes.error || !releaseRes.data) return siteRelease;
-  if (readsRes.error) return null;
-  const isRead = (readsRes.data ?? []).some(
-    (item) => item.announcement_id === releaseRes.data.id,
-  );
-  return currentRelease(releaseRes.data as ReleaseAnnouncement, isRead);
-}
-
-export async function getPublishedReleases() {
-  await requireUser();
-  const supabase = await createClient();
-  const { data, error } = await supabase.from("release_announcements")
-    .select("*").eq("status", "published").lte("published_at", new Date().toISOString())
-    .order("published_at", { ascending: false });
-  return {
-    releases: withSiteRelease((data ?? []) as ReleaseAnnouncement[]),
-    historyUnavailable: Boolean(error),
-  };
-}
-
-export async function getAdminReleases() {
-  await requireAdmin();
-  const supabase = await createClient();
-  const { data, error } = await supabase.from("release_announcements")
-    .select("*").order("created_at", { ascending: false });
-  if (error) throw new Error("公告列表暂时无法读取，请稍后重试。");
-  return (data ?? []) as ReleaseAnnouncement[];
-}
-
 export async function getMemoriesData(date?: string, category = "all", position?: string) {
   const { profile, profiles, partner } = await getCoupleContext();
   const supabase = await createClient();
@@ -443,6 +420,9 @@ export async function getMemoriesData(date?: string, category = "all", position?
   const cursor = readAlbumCursor(position);
   const order = { ascending: cursor?.newer ?? false };
   const includeMeals = category === "all" || category === "food";
+  const includePhotos = category !== "report";
+  const includeReports = category === "all" || category === "report";
+
   let meals = supabase.from("checkins")
     .select("id,user_id,checkin_date,created_at,image_url,type").in("user_id", memberIds)
     .order("checkin_date", order).order("created_at", order).order("id", order).limit(ALBUM_PAGE_SIZE + 1);
@@ -450,43 +430,66 @@ export async function getMemoriesData(date?: string, category = "all", position?
     .select("id,user_id,photo_date,created_at,image_url,caption")
     .in("user_id", memberIds).is("deleted_at", null)
     .order("photo_date", order).order("created_at", order).order("id", order).limit(ALBUM_PAGE_SIZE + 1);
+  let reports = supabase.from("couple_reports")
+    .select("id,user_id,report_date,created_at,image_url,note,address")
+    .in("user_id", memberIds).is("deleted_at", null)
+    .order("report_date", order).order("created_at", order).order("id", order).limit(ALBUM_PAGE_SIZE + 1);
 
   if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
     meals = meals.eq("checkin_date", date);
     photos = photos.eq("photo_date", date);
+    reports = reports.eq("report_date", date);
   }
-  if (category !== "all") photos = photos.eq("category", category === "life" ? "daily" : category);
+  if (category !== "all" && category !== "report") {
+    photos = photos.eq("category", category === "life" ? "daily" : category);
+  }
   if (cursor) {
     meals = meals.or(albumBoundary(cursor, "checkin"));
     photos = photos.or(albumBoundary(cursor, "memory"));
+    reports = reports.or(albumBoundary(cursor, "report"));
   }
 
-  const [mealResult, photoResult] = await Promise.all([includeMeals ? meals : null, photos]);
-  if (mealResult?.error || photoResult.error) throw new Error("相册读取失败，请稍后重试。");
+  const [mealResult, photoResult, reportResult] = await Promise.all([
+    includeMeals ? meals : null,
+    includePhotos ? photos : null,
+    includeReports ? reports : null,
+  ]);
+  if (mealResult?.error || photoResult?.error) throw new Error("相册读取失败，请稍后重试。");
+  if (reportResult?.error && !isMissingReportSchemaError(reportResult.error)) {
+    throw new Error("相册读取失败，请稍后重试。");
+  }
+  const reportRows = reportResult?.error ? [] : ((reportResult?.data ?? []) as Pick<CoupleReport, "id" | "user_id" | "report_date" | "created_at" | "image_url" | "note" | "address">[]);
+
   const page = albumPage([
     ...((mealResult?.data ?? []) as Pick<Checkin, "id" | "user_id" | "checkin_date" | "created_at" | "image_url" | "type">[]).map(item => ({
       id: `checkin-${item.id}`, source: "checkin" as const, sourceId: item.id,
       date: item.checkin_date, createdAt: item.created_at, path: item.image_url, ownerId: item.user_id,
       caption: item.type === "lunch" ? "认真吃了午饭" : "认真吃了晚饭",
     })),
-    ...((photoResult.data ?? []) as Pick<MemoryPhoto, "id" | "user_id" | "photo_date" | "created_at" | "image_url" | "caption">[]).map(item => ({
+    ...((photoResult?.data ?? []) as Pick<MemoryPhoto, "id" | "user_id" | "photo_date" | "created_at" | "image_url" | "caption">[]).map(item => ({
       id: `photo-${item.id}`, source: "memory" as const, sourceId: item.id,
       date: item.photo_date, createdAt: item.created_at, path: item.image_url, ownerId: item.user_id,
       caption: item.caption || "那天留下的生活照片",
     })),
+    ...reportRows.map(item => ({
+      id: `report-${item.id}`, source: "report" as const, sourceId: item.id,
+      date: item.report_date, createdAt: item.created_at, path: item.image_url, ownerId: item.user_id,
+      caption: item.note || item.address || "此刻的报备照片",
+    })),
   ], cursor);
 
-  const paths = (source: "checkin" | "memory") => page.items.filter(row => row.source === source).map(row => row.path);
-  const [mealUrls, photoUrls] = await Promise.all([
+  const paths = (source: AlbumSource) => page.items.filter(row => row.source === source).map(row => row.path);
+  const [mealUrls, photoUrls, reportUrls] = await Promise.all([
     signStorageUrls("checkin-images", paths("checkin")),
     signStorageUrls("life-images", paths("memory")),
+    signStorageUrls("report-images", paths("report")),
   ]);
   return {
     previous: page.previous,
     next: page.next,
     items: page.items.map(({ path, ownerId, ...row }) => ({
       ...row,
-      signedUrl: (row.source === "checkin" ? mealUrls : photoUrls).get(path) ?? null,
+      signedUrl: (row.source === "checkin" ? mealUrls : row.source === "report" ? reportUrls : photoUrls).get(path) ?? null,
       owner: profiles.find(person => person.id === ownerId) ?? null,
     })),
   };
@@ -711,17 +714,24 @@ export async function getAdminOrders() {
 export async function getAdminOrder(id: string) {
   await requireAdmin();
   const supabase = await createClient();
-  const [orderRes, eventsRes] = await Promise.all([
+  const [orderRes, eventsRes, orderMysteryRes] = await Promise.all([
     supabase.from("orders").select("*").eq("id", id).maybeSingle(),
     supabase
       .from("order_events")
       .select("*")
       .eq("order_id", id)
       .order("created_at"),
+    supabase.from("order_mystery_details").select("*").eq("order_id", id).maybeSingle(),
   ]);
+  const order = orderRes.data as Order | null;
+  const productMysteryRes = order?.product_id
+    ? await supabase.from("product_mystery_details").select("*").eq("product_id", order.product_id).maybeSingle()
+    : { data: null };
   return {
-    order: orderRes.data as Order | null,
+    order,
     events: (eventsRes.data ?? []) as OrderEvent[],
+    orderMystery: (orderMysteryRes.data as OrderMysteryDetails | null) ?? null,
+    productMystery: (productMysteryRes.data as ProductMysteryDetails | null) ?? null,
   };
 }
 
@@ -746,16 +756,6 @@ export async function getAdminWalletData() {
     wallets: (walletsRes.data ?? []) as WalletBalance[],
     transactions: (transactionsRes.data ?? []) as WalletTransaction[],
   };
-}
-
-export async function getAdminAnnouncements() {
-  await requireAdmin();
-  const supabase = await createClient();
-  const { data } = await supabase
-    .from("announcements")
-    .select("*")
-    .order("created_at", { ascending: false });
-  return (data ?? []) as Announcement[];
 }
 
 export async function getAdminSettings() {

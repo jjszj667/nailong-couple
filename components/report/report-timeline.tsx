@@ -3,14 +3,14 @@
 import Link from "next/link";
 import { useState } from "react";
 import { motion } from "motion/react";
-import { ExternalLink, Map, MapPin, Trash2 } from "lucide-react";
-import { deleteReportAction } from "@/app/actions";
+import { ExternalLink, Map, MapPin, MessageCircleHeart, Send, Trash2 } from "lucide-react";
+import { deleteReportAction, reactToReportAction } from "@/app/actions";
 import { hasAmapClientKey, ReportMap } from "@/components/report/report-map";
 import { ConfirmSubmitButton } from "@/components/ui/confirm-submit-button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { MediaImage } from "@/components/ui/media-image";
 import { amapMarkerUrl } from "@/lib/geo";
-import { getReportTagMeta } from "@/lib/report-tags";
+import { getReportTagMeta, REPORT_REACTIONS, REPORT_REACTION_MAP } from "@/lib/report-tags";
 import type { ReportDateGroup, ReportFeedItem } from "@/lib/report-data";
 import { cn, formatDate } from "@/lib/utils";
 
@@ -32,8 +32,18 @@ function formatTimeOnly(iso: string) {
   }).format(new Date(iso));
 }
 
-function ReportPolaroidCard({ item, index }: { item: ReportFeedItem; index: number }) {
+function ReportPolaroidCard({
+  item,
+  index,
+  returnTo,
+}: {
+  item: ReportFeedItem;
+  index: number;
+  returnTo: string;
+}) {
   const [showMap, setShowMap] = useState(false);
+  const [showReplyBox, setShowReplyBox] = useState(false);
+  const myReaction = item.reactions.find((r) => r.is_mine);
   const tag = getReportTagMeta(item.tag);
   const tilt = cardRotation(item.id);
   const { latitude, longitude } = item;
@@ -157,6 +167,87 @@ function ReportPolaroidCard({ item, index }: { item: ReportFeedItem; index: numb
             />
           </div>
         )}
+
+        {/* 报备轻互动：贴贴表情与一句话回复 */}
+        <div className="mt-3 border-t border-amber-100/90 pt-2.5">
+          {item.reactions.length > 0 && (
+            <div className="mb-2 flex flex-wrap gap-1.5">
+              {item.reactions.map((reaction) => {
+                const meta = REPORT_REACTION_MAP[reaction.emoji] ?? REPORT_REACTION_MAP.received;
+                return (
+                  <div
+                    key={`${reaction.report_id}-${reaction.user_id}`}
+                    className="inline-flex max-w-full items-center gap-1 rounded-2xl bg-amber-50/90 px-2.5 py-1 text-xs text-brown"
+                  >
+                    <span>{meta.emoji}</span>
+                    <span className="font-bold">{reaction.author_name}</span>
+                    <span className="text-muted">· {meta.label}</span>
+                    {reaction.comment && (
+                      <span className="truncate font-semibold text-brown">“{reaction.comment}”</span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {REPORT_REACTIONS.map((preset) => {
+              const active = myReaction?.emoji === preset.value;
+              return (
+                <form key={preset.value} action={reactToReportAction}>
+                  <input type="hidden" name="report_id" value={item.id} />
+                  <input type="hidden" name="return_to" value={returnTo} />
+                  <input type="hidden" name="emoji" value={active ? "" : preset.value} />
+                  <button
+                    type="submit"
+                    title={active ? `取消${preset.label}` : preset.label}
+                    className={cn(
+                      "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-bold transition",
+                      active
+                        ? "border-amber-400 bg-nailong text-brown shadow-xs"
+                        : "border-stone-200/80 bg-stone-50/80 text-muted hover:border-amber-300 hover:text-brown",
+                    )}
+                  >
+                    <span>{preset.emoji}</span>
+                    <span>{preset.label}</span>
+                  </button>
+                </form>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => setShowReplyBox((v) => !v)}
+              className="inline-flex items-center gap-1 rounded-full border border-stone-200/80 bg-white px-2.5 py-1 text-[11px] font-bold text-muted hover:border-amber-300 hover:text-brown"
+            >
+              <MessageCircleHeart className="size-3" />
+              {myReaction?.comment ? "改回复" : "回一句"}
+            </button>
+          </div>
+
+          {showReplyBox && (
+            <form action={reactToReportAction} className="mt-2 flex items-center gap-1.5">
+              <input type="hidden" name="report_id" value={item.id} />
+              <input type="hidden" name="return_to" value={returnTo} />
+              <input type="hidden" name="from_reply_box" value="1" />
+              <input type="hidden" name="emoji" value={myReaction?.emoji ?? "received"} />
+              <input
+                name="comment"
+                maxLength={100}
+                defaultValue={myReaction?.comment ?? ""}
+                placeholder={myReaction?.comment ? "修改短评（留空保存即可清空短评）" : `回一句给 ${item.author_name}…`}
+                className="field min-h-9 flex-1 px-3 py-1.5 text-xs"
+              />
+              <button
+                type="submit"
+                className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full bg-brown px-3 py-1.5 text-xs font-bold text-white"
+              >
+                <Send className="size-3" />
+                {myReaction?.comment ? "保存" : "发送"}
+              </button>
+            </form>
+          )}
+        </div>
       </div>
     </motion.article>
   );
@@ -231,7 +322,7 @@ export function ReportTimeline({
               </div>
               <div className="grid gap-5 sm:grid-cols-2">
                 {group.items.map((item, idx) => (
-                  <ReportPolaroidCard key={item.id} item={item} index={idx} />
+                  <ReportPolaroidCard key={item.id} item={item} index={idx} returnTo={href(filter, page)} />
                 ))}
               </div>
             </div>

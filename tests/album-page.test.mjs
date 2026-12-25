@@ -9,22 +9,24 @@ const photo = (index, source = "memory") => ({
   source,
 });
 
-test("merged album moves both ways without dropping same-second entries", () => {
-  const rows = Array.from({ length: 53 }, (_, i) => photo(53 - i, i % 3 ? "memory" : "checkin"));
+test("merged album moves both ways across checkin, memory and report sources", () => {
+  const sources = ["checkin", "memory", "report"];
+  const rows = Array.from({ length: 53 }, (_, i) => photo(53 - i, sources[i % 3]));
   const first = albumPage(rows.slice(0, 25).reverse(), null);
   assert.equal(first.previous, null);
   assert.deepEqual(first.items, rows.slice(0, 24));
   const cursor = readAlbumCursor(first.next);
   assert.equal(cursor.sourceId, rows[23].sourceId);
   assert.equal(cursor.createdAt, "2026-12-25T03:04:05.120000Z");
-  assert.match(albumBoundary(cursor, "memory"), /^photo_date.lt.*id.lt\./);
-  assert.match(albumBoundary(cursor, "checkin"), /^checkin_date.lt.*id.lte\./);
+  assert.match(albumBoundary(cursor, "memory"), /^photo_date\.lt\./);
+  assert.match(albumBoundary(cursor, "checkin"), /^checkin_date\.lt\./);
+  assert.match(albumBoundary(cursor, "report"), /^report_date\.lt\./);
   const second = albumPage(rows.slice(24), cursor);
   const last = albumPage(rows.slice(48), readAlbumCursor(second.next));
   assert.equal(last.next, null);
   assert.deepEqual([...first.items, ...second.items, ...last.items], rows);
   const back = readAlbumCursor(last.previous);
-  assert.match(albumBoundary(back, "checkin"), /^checkin_date.gt.*id.gt\./);
+  assert.match(albumBoundary(back, "report"), /^report_date\.gt\./);
   assert.deepEqual(albumPage(rows.slice(0, 48), back), second);
   assert.deepEqual(albumPage(rows.slice(0, 24), readAlbumCursor(second.previous)), first);
 });

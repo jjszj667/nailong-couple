@@ -1,5 +1,7 @@
 import { HomeOverview } from "@/components/home-overview";
 import { ReportComposer } from "@/components/report/report-composer";
+import { SkyModeSelector } from "@/components/glass/sky";
+import { Card } from "@/components/ui/card";
 import { notFound } from "next/navigation";
 import { FeatureHero } from "@/components/feature-hero";
 import { PreviewJournal } from "./preview-journal";
@@ -28,7 +30,7 @@ export default async function DesignPreview({ searchParams }: { searchParams: Pr
           <p className="mb-4 text-xs text-muted">开发预览 · 使用示例数据</p>
           <DesignLab />
           <div className="mt-8"><FeatureHero feature="places"><h1>和你一起，去看看。</h1></FeatureHero></div>
-          </section> : <PreviewJournal today="2026-10-03" />}
+          </section> : lab === "sky" ? <section className="mt-6"><Card><SkyModeSelector /></Card></section> : <PreviewJournal today="2026-10-03" />}
         </main>
       </PageMotion>
       <MobileNav profile={fixtureProfile} />

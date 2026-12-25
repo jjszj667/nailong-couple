@@ -165,6 +165,7 @@ export type Announcement = {
   title: string;
   content: string;
   is_active: boolean;
+  author_id?: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -217,6 +218,9 @@ export type DailyNote = {
   user_id: string;
   note_date: string;
   content: string;
+  reply_content?: string | null;
+  reply_by?: string | null;
+  reply_at?: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -348,4 +352,34 @@ export type CoupleReport = {
   report_date: string;
   created_at: string;
   deleted_at: string | null;
+};
+
+export type ReportReactionEmoji = "received" | "hug" | "pat" | "eat" | "safe" | "heart";
+
+export type ReportReaction = {
+  report_id: string;
+  user_id: string;
+  emoji: ReportReactionEmoji;
+  comment: string | null;
+  updated_at: string;
+};
+
+export type PushSubscriptionRecord = {
+  id: string;
+  user_id: string;
+  endpoint_hash: string;
+  sealed_target: string;
+  prune_token_hash: string;
+  claim_token_hash: string;
+  user_agent: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type UserNotificationChannel = {
+  user_id: string;
+  sealed_bark_url: string | null;
+  bark_hint: string | null;
+  enabled: boolean;
+  updated_at: string;
 };

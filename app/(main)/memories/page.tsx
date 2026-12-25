@@ -15,8 +15,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 
 export const metadata = { title: "我们的回忆" };
 
-const categories = [
-  ["all", "全部"],
+const uploadCategories = [
   ["food", "吃饭"],
   ["daily", "日常"],
   ["travel", "旅行"],
@@ -26,6 +25,12 @@ const categories = [
   ["scenery", "风景"],
   ["special", "特别"],
   ["other", "其他"],
+] as const;
+
+const categories = [
+  ["all", "全部"],
+  ["report", "报备"],
+  ...uploadCategories,
 ] as const;
 
 export default async function MemoriesPage({
@@ -61,7 +66,12 @@ export default async function MemoriesPage({
           caption: item.caption,
           signedUrl: item.signedUrl,
           ownerName: item.owner?.nickname ?? "我们",
-          sourceLabel: item.source === "checkin" ? "吃饭签到" : "生活照片",
+          sourceLabel:
+            item.source === "checkin"
+              ? "吃饭签到"
+              : item.source === "report"
+                ? "情侣报备"
+                : "生活照片",
         })),
     };
   });
@@ -79,8 +89,12 @@ export default async function MemoriesPage({
                   defaultValue={query.date && query.date <= today ? query.date : today} />
               </label>
               <label>分类
-                <select name="category" className="field" defaultValue={category === "all" ? "daily" : category}>
-                  {categories.slice(1).map(([value, label]) => (
+                <select
+                  name="category"
+                  className="field"
+                  defaultValue={category === "all" || category === "report" ? "daily" : category}
+                >
+                  {uploadCategories.map(([value, label]) => (
                     <option key={value} value={value}>{label}</option>
                   ))}
                 </select>

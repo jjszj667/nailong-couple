@@ -4,6 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { requireAdmin, requireUser, requireVerifiedAuth } from "@/lib/auth";
 import { calculateStreak, getAdminPartnerCheckinData, getUserOverview } from "@/lib/data";
 import { getCoupleContext, signStorageUrls } from "@/lib/couple-context";
+import { fetchAllExportRows, summarizeCouplePeriods } from "@/lib/couple-recap";
+import { getPublicVapidKey, isPushChannelConfigured } from "@/lib/push-notify";
 import { signedReportImages } from "@/lib/report-data";
 import {
   addDays,
@@ -33,7 +35,6 @@ import type {
   OrderMysteryDetails,
   Place,
   Product,
-  ProductMysteryDetails,
   Profile,
   RelationshipSettings,
   UserAchievement,
@@ -62,6 +63,7 @@ type HomeDashboardPayload = {
 
 type CoupleHomeExtrasPayload = {
   couple_moods?: Mood[];
+  couple_mood_responses?: MoodResponse[];
   couple_notes?: DailyNote[];
   couple_checkins?: Checkin[];
   goal_products?: Product[];
@@ -240,6 +242,7 @@ export async function getHomePageData() {
             item.daysAway === 0 && item.event.id !== anniversaryMode?.event.id,
         ),
         coupleMoods: life.mood ? [life.mood] : [],
+        coupleMoodResponses: life.response ? [life.response] : [],
         coupleNotes: life.note ? [life.note] : [],
         coupleCheckins: adminCheckinData?.todayCheckins ?? [],
         randomMemory: null,
@@ -277,6 +280,8 @@ export async function getHomePageData() {
     .reduce((sum, item) => sum + item.amount, 0);
   const coupleMoods =
     extras.couple_moods ?? moods.filter((item) => item.mood_date === today);
+  const coupleMoodResponses =
+    extras.couple_mood_responses ?? (payload.mood_response ? [payload.mood_response] : []);
   const coupleNotes =
     extras.couple_notes ?? (payload.daily_note ? [payload.daily_note] : []);
   const availableBalance = payload.wallet?.available_balance ?? 0;
@@ -381,6 +386,7 @@ export async function getHomePageData() {
       anniversaryMode: todayEvents[0] ?? null,
       otherTodayEvents: todayEvents.slice(1),
       coupleMoods,
+      coupleMoodResponses,
       coupleNotes,
       coupleCheckins,
       randomMemory: randomMemory
@@ -574,6 +580,7 @@ export async function getDayDetail(dateInput: string) {
     ordersRes,
     wishesRes,
     placesRes,
+    reportsRes,
   ] = await Promise.all([
     supabase
       .from("moods")
@@ -626,11 +633,27 @@ export async function getDayDetail(dateInput: string) {
       .in("created_by", memberIds)
       .is("deleted_at", null)
       .eq("visit_date", date),
+    supabase
+      .from("couple_reports")
+      .select("*")
+      .in("user_id", memberIds)
+      .is("deleted_at", null)
+      .eq("report_date", date)
+      .order("created_at"),
   ]);
-  const [checkins, photos, places] = await Promise.all([
+  const rawDayReports =
+    reportsRes.error && isMissingReportSchemaError(reportsRes.error)
+      ? []
+      : ((reportsRes.data ?? []) as CoupleReport[]);
+  const dayMoodIds = ((moodsRes.data ?? []) as Mood[]).map((item) => item.id);
+  const [checkins, photos, places, reports, dayResponsesRes] = await Promise.all([
     signedCheckins((checkinsRes.data ?? []) as Checkin[]),
     signedLifeImages((photosRes.data ?? []) as MemoryPhoto[]),
     signedLifeImages((placesRes.data ?? []) as Place[]),
+    signedReportImages(rawDayReports),
+    dayMoodIds.length
+      ? supabase.from("mood_responses").select("*").in("mood_id", dayMoodIds)
+      : Promise.resolve({ data: [] }),
   ]);
   const events = ((eventsRes.data ?? []) as CalendarEvent[]).filter((event) =>
     event.repeat_type === "yearly"
@@ -653,24 +676,103 @@ export async function getDayDetail(dateInput: string) {
     orders: (ordersRes.data ?? []) as Order[],
     wishes: (wishesRes.data ?? []) as Wish[],
     places,
+    reports,
+    moodResponses: (dayResponsesRes.data ?? []) as MoodResponse[],
   };
 }
 
 export async function getStoryData() {
   const { profile } = await requireUser();
   const supabase = await createClient();
+  const today = dateInShanghai();
+  const yearPrefix = today.slice(0, 4);
+  const monthPrefix = today.slice(0, 7);
+  const yearStart = `${yearPrefix}-01-01`;
+
   const [{ relationship, partner }, eventsRes] = await Promise.all([
     getCoupleContext(),
     supabase.from("calendar_events").select("*").eq("is_story_event", true).order("event_date"),
   ]);
   if (eventsRes.error) throw eventsRes.error;
+  const memberIds = partner ? [profile.id, partner.id] : [profile.id];
+
+  const yearStartShanghaiUtc = new Date(`${yearStart}T00:00:00+08:00`).toISOString();
+  const [checkinRows, reportRows, moodRows, placeRows, wishRows] = await Promise.all([
+    fetchAllExportRows((from, to) =>
+      supabase
+        .from("checkins")
+        .select("checkin_date")
+        .in("user_id", memberIds)
+        .gte("checkin_date", yearStart)
+        .order("checkin_date", { ascending: false })
+        .order("id", { ascending: false })
+        .range(from, to),
+    ),
+    fetchAllExportRows((from, to) =>
+      supabase
+        .from("couple_reports")
+        .select("report_date")
+        .in("user_id", memberIds)
+        .is("deleted_at", null)
+        .gte("report_date", yearStart)
+        .order("report_date", { ascending: false })
+        .order("id", { ascending: false })
+        .range(from, to),
+    ),
+    fetchAllExportRows((from, to) =>
+      supabase
+        .from("moods")
+        .select("mood_date,value")
+        .in("user_id", memberIds)
+        .gte("mood_date", yearStart)
+        .order("mood_date", { ascending: false })
+        .order("id", { ascending: false })
+        .range(from, to),
+    ),
+    fetchAllExportRows((from, to) =>
+      supabase
+        .from("places")
+        .select("visit_date")
+        .in("created_by", memberIds)
+        .is("deleted_at", null)
+        .gte("visit_date", yearStart)
+        .order("visit_date", { ascending: false })
+        .order("id", { ascending: false })
+        .range(from, to),
+    ),
+    fetchAllExportRows((from, to) =>
+      supabase
+        .from("wishes")
+        .select("completed_at")
+        .in("user_id", memberIds)
+        .eq("status", "completed")
+        .not("completed_at", "is", null)
+        .gte("completed_at", yearStartShanghaiUtc)
+        .order("completed_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(from, to),
+    ),
+  ]);
+
+  const recap = summarizeCouplePeriods({
+    monthPrefix,
+    yearPrefix,
+    checkinDates: (checkinRows as Array<{ checkin_date: string }>).map((r) => r.checkin_date),
+    reportDates: (reportRows as Array<{ report_date: string }>).map((r) => r.report_date),
+    moods: moodRows as Array<{ mood_date: string; value: Mood["value"] }>,
+    placeDates: (placeRows as Array<{ visit_date: string }>).map((r) => r.visit_date),
+    completedWishDates: (wishRows as Array<{ completed_at: string | null }>)
+      .map((r) => (r.completed_at ? dateInShanghai(new Date(r.completed_at)) : ""))
+      .filter(Boolean),
+  });
+
   const dates = [...new Set((eventsRes.data ?? []).map(event => String(event.event_date)))];
   const covers = new Map<string, MemoryPhoto>();
   for (let start = 0; start < dates.length; start += 40) {
     // Each day has at most nine active photos per person.
     const { data, error } = await supabase.from("memory_photos").select("*")
       .is("deleted_at", null)
-      .in("user_id", partner ? [profile.id, partner.id] : [profile.id])
+      .in("user_id", memberIds)
       .in("photo_date", dates.slice(start, start + 40))
       .order("created_at", { ascending: false }).order("id");
     if (error) throw error;
@@ -680,6 +782,8 @@ export async function getStoryData() {
   }
   const photos = await signedLifeImages([...covers.values()]);
   return {
+    today,
+    recap,
     relationship,
     relationshipDays: relationshipDays(relationship?.start_date ?? null),
     events: (eventsRes.data ?? []) as CalendarEvent[],
@@ -711,33 +815,6 @@ export async function getAdminWishesData() {
   return {
     wishes: await signedLifeImages((wishesRes.data ?? []) as Wish[]),
     meta: (metaRes.data ?? []) as WishAdminMeta[],
-  };
-}
-
-export async function getAdminMoodsData() {
-  await requireAdmin();
-  const supabase = await createClient();
-  const [moodsRes, responsesRes, profilesRes] = await Promise.all([
-    supabase
-      .from("moods")
-      .select("*")
-      .order("mood_date", { ascending: false })
-      .limit(100),
-    supabase.from("mood_responses").select("*"),
-    supabase.from("profiles").select("*").order("created_at"),
-  ]);
-  const profiles = (profilesRes.data ?? []) as Profile[];
-  const userIds = new Set(
-    profiles
-      .filter((profile) => profile.role === "user")
-      .map((profile) => profile.id),
-  );
-  return {
-    moods: ((moodsRes.data ?? []) as Mood[]).filter((mood) =>
-      userIds.has(mood.user_id),
-    ),
-    responses: (responsesRes.data ?? []) as MoodResponse[],
-    profiles,
   };
 }
 
@@ -889,32 +966,6 @@ export async function getRecentlyDeletedData() {
   ].sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
 }
 
-export async function getAdminMysteryData() {
-  await requireAdmin();
-  const supabase = await createClient();
-  const [productsRes, detailsRes, ordersRes, orderDetailsRes] =
-    await Promise.all([
-      supabase
-        .from("products")
-        .select("*")
-        .eq("product_type", "mystery")
-        .order("created_at", { ascending: false }),
-      supabase.from("product_mystery_details").select("*"),
-      supabase
-        .from("orders")
-        .select("*")
-        .not("mystery_status", "is", null)
-        .order("created_at", { ascending: false }),
-      supabase.from("order_mystery_details").select("*"),
-    ]);
-  return {
-    products: (productsRes.data ?? []) as Product[],
-    productDetails: (detailsRes.data ?? []) as ProductMysteryDetails[],
-    orders: (ordersRes.data ?? []) as Order[],
-    orderDetails: (orderDetailsRes.data ?? []) as OrderMysteryDetails[],
-  };
-}
-
 export async function getOrderMysteryDetails(orderId: string) {
   await requireUser();
   const supabase = await createClient();
@@ -926,97 +977,42 @@ export async function getOrderMysteryDetails(orderId: string) {
   return data as OrderMysteryDetails | null;
 }
 
-export async function getDailyReport(date: string) {
-  const { profile } = await requireUser();
-  const supabase = await createClient();
-  const safeDate = /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : dateInShanghai();
-  const start = new Date(`${safeDate}T00:00:00+08:00`).toISOString();
-  const end = new Date(
-    new Date(`${safeDate}T00:00:00+08:00`).getTime() + 86_400_000,
-  ).toISOString();
-  const [
-    moodRes,
-    noteRes,
-    checkinsRes,
-    transactionsRes,
-    ordersRes,
-    eventsRes,
-    wishesRes,
-  ] = await Promise.all([
-    supabase
-      .from("moods")
-      .select("*")
-      .eq("user_id", profile.id)
-      .eq("mood_date", safeDate)
-      .maybeSingle(),
-    supabase
-      .from("daily_notes")
-      .select("*")
-      .eq("user_id", profile.id)
-      .eq("note_date", safeDate)
-      .maybeSingle(),
-    supabase
-      .from("checkins")
-      .select("*")
-      .eq("user_id", profile.id)
-      .eq("checkin_date", safeDate),
-    supabase
-      .from("wallet_transactions")
-      .select("*")
-      .eq("user_id", profile.id)
-      .gte("created_at", start)
-      .lt("created_at", end)
-      .order("created_at"),
-    supabase
-      .from("orders")
-      .select("*")
-      .eq("user_id", profile.id)
-      .gte("created_at", start)
-      .lt("created_at", end),
-    supabase.from("calendar_events").select("*").order("event_date").limit(500),
-    supabase
-      .from("wishes")
-      .select("*")
-      .eq("user_id", profile.id)
-      .eq("status", "completed")
-      .gte("completed_at", start)
-      .lt("completed_at", end),
-  ]);
-  const events = ((eventsRes.data ?? []) as CalendarEvent[]).filter((event) =>
-    event.repeat_type === "yearly"
-      ? eventOccurrenceInYear(event, Number(safeDate.slice(0, 4))) === safeDate
-      : event.event_date === safeDate,
-  );
-  const transactions = (transactionsRes.data ?? []) as WalletTransaction[];
-  return {
-    date: safeDate,
-    mood: moodRes.data as Mood | null,
-    note: noteRes.data as DailyNote | null,
-    checkins: await signedCheckins((checkinsRes.data ?? []) as Checkin[]),
-    transactions,
-    income: transactions
-      .filter((item) => item.direction === "income")
-      .reduce((sum, item) => sum + item.amount, 0),
-    orders: (ordersRes.data ?? []) as Order[],
-    events,
-    wishes: (wishesRes.data ?? []) as Wish[],
-  };
-}
-
 export async function getProfileLifeData() {
   const { profile } = await requireUser();
   const supabase = await createClient();
-  const [{ relationship }, walletRes] = await Promise.all([
+  const [{ relationship }, walletRes, channelRes, subsRes] = await Promise.all([
     getCoupleContext(),
     supabase
       .from("wallet_balances")
       .select("*")
       .eq("user_id", profile.id)
       .maybeSingle(),
+    supabase
+      .from("user_notification_channels")
+      .select("bark_hint,enabled")
+      .eq("user_id", profile.id)
+      .maybeSingle(),
+    supabase
+      .from("push_subscriptions")
+      .select("endpoint_hash")
+      .eq("user_id", profile.id),
   ]);
+  const channelRow =
+    channelRes.error && isMissingReportSchemaError(channelRes.error)
+      ? null
+      : (channelRes.data as { bark_hint?: string | null; enabled?: boolean } | null);
+  const barkHint = channelRow?.enabled ? (channelRow.bark_hint ?? null) : null;
+  const ownEndpointHashes =
+    subsRes.error && isMissingReportSchemaError(subsRes.error)
+      ? []
+      : ((subsRes.data ?? []) as Array<{ endpoint_hash: string }>).map((r) => r.endpoint_hash);
   return {
     relationship,
     relationshipDays: relationshipDays(relationship?.start_date ?? null),
     wallet: walletRes.data as WalletBalance | null,
+    barkHint,
+    ownEndpointHashes,
+    pushConfigured: isPushChannelConfigured(),
+    vapidPublicKey: getPublicVapidKey(),
   };
 }

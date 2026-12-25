@@ -11,14 +11,19 @@ import {
   Footprints,
   Heart,
   ImagePlus,
+  MapPin,
+  MessageCircleHeart,
   NotebookPen,
   ReceiptText,
+  Send,
   Trash2,
   Utensils,
 } from "lucide-react";
 import {
   deleteCalendarEventAction,
   deleteMemoryPhotoAction,
+  replyToDailyNoteAction,
+  respondToMoodAction,
   saveCalendarEventAction,
   saveDailyNoteAction,
   saveMemoryPhotosAction,
@@ -77,7 +82,7 @@ export default async function DayDetailPage({
       .filter((item) => item.direction === "expense")
       .reduce((sum, item) => sum + item.amount, 0),
   );
-  const hasDayContent = [data.moods, data.notes, data.checkins, data.events, data.photos, data.transactions, data.orders, data.wishes, data.places].some((items) => items.length > 0);
+  const hasDayContent = [data.moods, data.notes, data.checkins, data.events, data.photos, data.reports, data.transactions, data.orders, data.wishes, data.places].some((items) => items.length > 0);
 
   return (
     <main className="page-shell max-w-5xl py-6 sm:py-10">
@@ -160,6 +165,44 @@ export default async function DayDetailPage({
                         {mood.note}
                       </p>
                     )}
+                    {(() => {
+                      const moodResp = mood
+                        ? data.moodResponses.find((r) => r.mood_id === mood.id)
+                        : null;
+                      return (
+                        <>
+                          {moodResp && (
+                            <p className="mt-2 rounded-2xl bg-white/80 px-3 py-2 text-xs text-brown">
+                              <span className="font-bold text-rose-500">
+                                {profileMap.get(moodResp.from_user_id)?.nickname ?? "TA"} 回应：
+                              </span>
+                              “{moodResp.content}”
+                            </p>
+                          )}
+                          {mood && member.id !== data.profile.id && (
+                            <form action={respondToMoodAction} className="mt-2.5 flex items-center gap-1.5">
+                              <input type="hidden" name="mood_id" value={mood.id} />
+                              <input type="hidden" name="return_to" value={`/calendar/${date}`} />
+                              <input
+                                name="content"
+                                maxLength={300}
+                                required
+                                defaultValue={moodResp?.content ?? ""}
+                                placeholder={`回应 ${member.nickname}…`}
+                                className="field min-h-9 flex-1 px-3 py-1.5 text-xs"
+                              />
+                              <button
+                                type="submit"
+                                className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full bg-rose-500 px-3 py-1.5 text-xs font-bold text-white"
+                              >
+                                <MessageCircleHeart className="size-3" />
+                                回应
+                              </button>
+                            </form>
+                          )}
+                        </>
+                      );
+                    })()}
                   </div>
                 );
               })}
@@ -198,6 +241,35 @@ export default async function DayDetailPage({
                     <p className="mt-1 text-sm leading-6 text-brown">
                       {note ? `“${note.content}”` : "那天没有留下这句话。"}
                     </p>
+                    {note?.reply_content && (
+                      <p className="mt-1.5 text-xs text-muted">
+                        <span className="font-bold text-brown">
+                          {note.reply_by ? (profileMap.get(note.reply_by)?.nickname ?? "TA") : "TA"} 回复：
+                        </span>
+                        “{note.reply_content}”
+                      </p>
+                    )}
+                    {note && member.id !== data.profile.id && (
+                      <form action={replyToDailyNoteAction} className="mt-2 flex items-center gap-1.5">
+                        <input type="hidden" name="note_id" value={note.id} />
+                        <input type="hidden" name="return_to" value={`/calendar/${date}`} />
+                        <input
+                          name="reply"
+                          maxLength={200}
+                          required
+                          defaultValue={note.reply_content ?? ""}
+                          placeholder={`回一句给 ${member.nickname}…`}
+                          className="field min-h-9 flex-1 px-3 py-1.5 text-xs"
+                        />
+                        <button
+                          type="submit"
+                          className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full bg-brown px-3 py-1.5 text-xs font-bold text-white"
+                        >
+                          <Send className="size-3" />
+                          回复
+                        </button>
+                      </form>
+                    )}
                   </div>
                 );
               })}
@@ -232,68 +304,96 @@ export default async function DayDetailPage({
                 <h2 className="font-black text-brown">今天的照片</h2>
               </div>
               <span className="text-xs text-muted">
-                {data.checkins.length + data.photos.length} 张
+                {data.checkins.length + data.photos.length + data.reports.length} 张
               </span>
             </div>
-            {(data.checkins.length > 0 || data.photos.length > 0) && (
+            {(data.checkins.length > 0 || data.photos.length > 0 || data.reports.length > 0) && (
               <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
-                {data.checkins.map((item) => (
-                  <figure key={item.id} className="min-w-0">
-                    <a
-                      href={item.signed_url || "#"}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      <MediaImage
-                        src={item.signed_url}
-                        alt="吃饭签到照片"
-                        className="aspect-square w-full rounded-2xl"
-                      />
-                    </a>
-                    <figcaption className="mt-1 truncate text-[11px] text-muted">
-                      {profileMap.get(item.user_id)?.nickname ?? "我们"} ·{" "}
-                      {item.type === "lunch" ? "午饭" : "晚饭"}
-                      {item.checkin_kind === "makeup" ? " · 补签" : ""}
-                    </figcaption>
-                  </figure>
-                ))}
-                {data.photos.map((item) => (
-                  <figure key={item.id} id={`memory-${item.id}`} className="group relative min-w-0">
-                    <a
-                      href={item.signed_url || "#"}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      <MediaImage
-                        src={item.signed_url}
-                        alt={item.caption || "生活照片"}
-                          arrival={`memory-${item.id}`}
-                        className="aspect-square w-full rounded-2xl"
-                      />
-                    </a>
-                    <figcaption className="mt-1 text-[11px] text-muted">
-                      <span className="block truncate">
-                        {profileMap.get(item.user_id)?.nickname ?? "我们"} ·{" "}
-                        {categoryLabels[item.category]}
-                      </span>
-                      {item.caption && (
-                        <span className="block truncate">{item.caption}</span>
-                      )}
-                    </figcaption>
-                    {item.user_id === data.profile.id && (
-                      <form
-                        action={deleteMemoryPhotoAction}
-                        className="absolute right-2 top-2"
-                      >
-                        <input type="hidden" name="photo_id" value={item.id} />
-                        <input type="hidden" name="photo_date" value={date} />
-                        <ConfirmSubmitButton className="flex size-8 items-center justify-center rounded-full bg-white/90 text-muted shadow-sm min-h-0 p-0" message="这张照片将移入最近删除，30 天内可以恢复。">
-                          <Trash2 className="size-4" /><span className="sr-only">删除我上传的照片</span>
-                        </ConfirmSubmitButton>
-                      </form>
-                    )}
-                  </figure>
-                ))}
+                {[
+                  ...data.checkins.map((item) => ({ kind: "checkin" as const, createdAt: item.created_at, id: item.id, item })),
+                  ...data.photos.map((item) => ({ kind: "memory" as const, createdAt: item.created_at, id: item.id, item })),
+                  ...data.reports.map((item) => ({ kind: "report" as const, createdAt: item.created_at, id: item.id, item })),
+                ]
+                  .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id))
+                  .map((entry) => {
+                    if (entry.kind === "checkin") {
+                      const item = entry.item;
+                      return (
+                        <figure key={`checkin-${item.id}`} className="min-w-0">
+                          <a href={item.signed_url || "#"} target="_blank" rel="noreferrer">
+                            <MediaImage
+                              src={item.signed_url}
+                              alt="吃饭签到照片"
+                              className="aspect-square w-full rounded-2xl"
+                            />
+                          </a>
+                          <figcaption className="mt-1 truncate text-[11px] text-muted">
+                            {profileMap.get(item.user_id)?.nickname ?? "我们"} ·{" "}
+                            {item.type === "lunch" ? "午饭" : "晚饭"}
+                            {item.checkin_kind === "makeup" ? " · 补签" : ""}
+                          </figcaption>
+                        </figure>
+                      );
+                    }
+                    if (entry.kind === "memory") {
+                      const item = entry.item;
+                      return (
+                        <figure key={`memory-${item.id}`} id={`memory-${item.id}`} className="group relative min-w-0">
+                          <a href={item.signed_url || "#"} target="_blank" rel="noreferrer">
+                            <MediaImage
+                              src={item.signed_url}
+                              alt={item.caption || "生活照片"}
+                              arrival={`memory-${item.id}`}
+                              className="aspect-square w-full rounded-2xl"
+                            />
+                          </a>
+                          <figcaption className="mt-1 text-[11px] text-muted">
+                            <span className="block truncate">
+                              {profileMap.get(item.user_id)?.nickname ?? "我们"} ·{" "}
+                              {categoryLabels[item.category]}
+                            </span>
+                            {item.caption && <span className="block truncate">{item.caption}</span>}
+                          </figcaption>
+                          {item.user_id === data.profile.id && (
+                            <form action={deleteMemoryPhotoAction} className="absolute right-2 top-2">
+                              <input type="hidden" name="photo_id" value={item.id} />
+                              <input type="hidden" name="photo_date" value={date} />
+                              <ConfirmSubmitButton
+                                className="flex size-8 min-h-0 items-center justify-center rounded-full bg-white/90 p-0 text-muted shadow-sm"
+                                message="这张照片将移入最近删除，30 天内可以恢复。"
+                              >
+                                <Trash2 className="size-4" />
+                                <span className="sr-only">删除我上传的照片</span>
+                              </ConfirmSubmitButton>
+                            </form>
+                          )}
+                        </figure>
+                      );
+                    }
+                    const report = entry.item;
+                    return (
+                      <figure key={`report-${report.id}`} className="min-w-0">
+                        <a href={report.signed_url || "#"} target="_blank" rel="noreferrer">
+                          <MediaImage
+                            src={report.signed_url}
+                            alt={report.note || report.address || "报备照片"}
+                            className="aspect-square w-full rounded-2xl"
+                          />
+                        </a>
+                        <figcaption className="mt-1 text-[11px] text-muted">
+                          <span className="block truncate">
+                            {profileMap.get(report.user_id)?.nickname ?? "我们"} · 情侣报备
+                          </span>
+                          {(report.address || report.note) && (
+                            <span className="flex items-center gap-0.5 truncate">
+                              <MapPin className="size-3 shrink-0 text-nailong-deep" />
+                              <span className="truncate">{report.note || report.address}</span>
+                            </span>
+                          )}
+                        </figcaption>
+                      </figure>
+                    );
+                  })}
               </div>
             )}
             {canEdit && (

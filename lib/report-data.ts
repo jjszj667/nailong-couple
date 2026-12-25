@@ -9,13 +9,20 @@ import { getPublicImageUrl } from "@/lib/utils";
 import type {
   CoupleReport,
   Profile,
+  ReportReaction,
 } from "@/types/database";
+
+export type ReportReactionItem = ReportReaction & {
+  author_name: string;
+  is_mine: boolean;
+};
 
 export type ReportFeedItem = CoupleReport & {
   signed_url: string | null;
   author_name: string;
   author_avatar: string | null;
   is_mine: boolean;
+  reactions: ReportReactionItem[];
 };
 
 export type ReportDateGroup = {
@@ -100,12 +107,34 @@ export async function getReportsData({
   if (todayRewardRes.error) throw todayRewardRes.error;
 
   const rawReports = (reportsRes.data ?? []) as CoupleReport[];
-  const signed = await signedReportImages(rawReports);
+  const reportIds = rawReports.map((item) => item.id);
+  const [signed, reactionsRes] = await Promise.all([
+    signedReportImages(rawReports),
+    reportIds.length
+      ? supabase.from("report_reactions").select("*").in("report_id", reportIds).order("updated_at")
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+  const rawReactions =
+    reactionsRes.error && isMissingReportSchemaError(reactionsRes.error)
+      ? []
+      : ((reactionsRes.data ?? []) as ReportReaction[]);
   const profileMap = new Map<string, Profile>(
     profiles.map((item) => [item.id, item]),
   );
   if (!profileMap.has(profile.id)) {
     profileMap.set(profile.id, profile);
+  }
+
+  const reactionsByReport = new Map<string, ReportReactionItem[]>();
+  for (const reaction of rawReactions) {
+    const list = reactionsByReport.get(reaction.report_id) ?? [];
+    const author = profileMap.get(reaction.user_id);
+    list.push({
+      ...reaction,
+      author_name: author?.nickname ?? (reaction.user_id === profile.id ? profile.nickname : "TA"),
+      is_mine: reaction.user_id === profile.id,
+    });
+    reactionsByReport.set(reaction.report_id, list);
   }
 
   const enriched: ReportFeedItem[] = signed.map((item) => {
@@ -115,6 +144,7 @@ export async function getReportsData({
       author_name: author?.nickname ?? (item.user_id === profile.id ? profile.nickname : "TA"),
       author_avatar: getPublicImageUrl("avatars", author?.avatar_url),
       is_mine: item.user_id === profile.id,
+      reactions: reactionsByReport.get(item.id) ?? [],
     };
   });
 

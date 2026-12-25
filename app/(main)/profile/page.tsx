@@ -1,23 +1,25 @@
-import { CompanionAlbum } from "@/components/glass/companion-album";
-import { PlaybackSwitch } from "@/components/glass/playback";
 import { MotionLevelSwitch } from "@/components/fx/motion-preference";
+import { SkyModeSelector } from "@/components/glass/sky";
 import { NailongCompanion } from "@/components/nailong-companion";
+import { LogoutWithPushCleanup, PushSettingsCard } from "@/components/push-settings-card";
+import { UpdateNotice } from "@/components/release-popup";
 import Link from "next/link";
 import {
   Award,
+  Bell,
+  CalendarDays,
   Camera,
   ChevronRight,
   Coins,
-  LogOut,
+  Download,
   ReceiptText,
   ShieldCheck,
   Sparkles,
   Trash2,
-  ScrollText,
   UserRound,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { logoutAction, updateProfileAction } from "@/app/actions";
+import { updateProfileAction } from "@/app/actions";
 import { getProfileData } from "@/lib/data";
 import { getProfileLifeData } from "@/lib/life-data";
 import { Card } from "@/components/ui/card";
@@ -35,11 +37,8 @@ const groups = [
     items: [
       ["/wallet", "奶龙币钱包", Coins],
       ["/achievements", "情侣成就", Award],
+      ["/profile/recently-deleted", "最近删除", Trash2],
     ],
-  },
-  {
-    title: "管理与更新",
-    items: [["/profile/recently-deleted", "最近删除", Trash2], ["/releases", "更新日志", ScrollText]],
   },
 ] as const;
 
@@ -94,7 +93,7 @@ export default async function ProfilePage({
           <span className="min-w-0 flex-1">
             <span className="block font-black">进入管理后台</span>
             <span className="block text-xs text-white/70">
-              管理订单、商品、签到、纪念日和设置
+              订单审核、商品管理、奶龙币调整、愿望准备与设置
             </span>
           </span>
           <ChevronRight className="size-5 text-white/70" />
@@ -109,27 +108,61 @@ export default async function ProfilePage({
                 {group.title}
               </h2>
               <Card className="profile-menu divide-y divide-line p-2">
-                {group.items.filter(([href]) => data.profile.role !== "admin" || href !== "/wallet").map(([href, label, Icon]) => (
-                  <Link
-                    href={href}
-                    key={label}
-                    className="profile-row"
-                  >
-                    <span className="text-muted">
-                      <Icon className="size-5" />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block font-bold text-brown">
-                        {label}
+                {group.items
+                  .filter(([href]) => data.profile.role !== "admin" || href !== "/wallet")
+                  .map(([href, label, Icon]) => (
+                    <Link href={href} key={label} className="profile-row">
+                      <span className="text-muted">
+                        <Icon className="size-5" />
                       </span>
-                    </span>
-                    <ChevronRight className="size-4 text-muted" />
-                  </Link>
-                ))}
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-bold text-brown">{label}</span>
+                      </span>
+                      <ChevronRight className="size-4 text-muted" />
+                    </Link>
+                  ))}
               </Card>
             </section>
           ))}
+
+          <Card>
+            <div className="mb-3 flex items-center gap-2">
+              <Bell className="size-5 text-nailong-deep" />
+              <h2 className="font-black text-brown">桌面应用与离线提醒</h2>
+            </div>
+            <PushSettingsCard
+              vapidPublicKey={life.vapidPublicKey}
+              pushConfigured={life.pushConfigured}
+              barkHint={life.barkHint}
+              ownEndpointHashes={life.ownEndpointHashes}
+            />
+          </Card>
+
+          <Card>
+            <h2 className="font-black text-brown">回忆备份与版本</h2>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <a
+                href="/api/export/calendar.ics"
+                className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3.5 py-2 text-xs font-bold text-brown hover:bg-amber-100"
+              >
+                <CalendarDays className="size-3.5" />
+                纪念日日历 (.ics)
+              </a>
+              <a
+                href="/api/export/memories.json"
+                className="inline-flex items-center gap-1.5 rounded-full bg-stone-100 px-3.5 py-2 text-xs font-bold text-brown hover:bg-stone-200"
+              >
+                <Download className="size-3.5" />
+                回忆备份 (.json)
+              </a>
+              <UpdateNotice
+                label="查看本版更新说明"
+                className="inline-flex items-center gap-1.5 rounded-full bg-stone-100 px-3.5 py-2 text-xs font-bold text-brown hover:bg-stone-200"
+              />
+            </div>
+          </Card>
         </div>
+
         <div className="profile-stack">
           <Card>
             <div className="flex items-center gap-2">
@@ -145,25 +178,21 @@ export default async function ProfilePage({
               ].map(([Icon, label, value]) => {
                 const StatIcon = Icon as LucideIcon;
                 return (
-                  <div
-                    key={String(label)}
-                    className="rounded-2xl bg-amber-50 p-3"
-                  >
+                  <div key={String(label)} className="rounded-2xl bg-amber-50 p-3">
                     <StatIcon className="size-4 text-nailong-deep" />
                     <p className="mt-2 text-xs text-muted">{String(label)}</p>
-                    <p className="mt-1 font-black text-brown">
-                      {String(value)}
-                    </p>
+                    <p className="mt-1 font-black text-brown">{String(value)}</p>
                   </div>
                 );
               })}
             </div>
           </Card>
-          <Card>
+
+          <Card className="space-y-4">
             <MotionLevelSwitch />
-            <PlaybackSwitch settings />
-            <CompanionAlbum />
+            <SkyModeSelector />
           </Card>
+
           <Card>
             <div className="flex items-center gap-2">
               <UserRound className="size-5 text-nailong-deep" />
@@ -186,18 +215,7 @@ export default async function ProfilePage({
               </div>
               <SubmitButton pendingText="正在保存…">保存资料</SubmitButton>
             </form>
-            <form
-              action={logoutAction}
-              className="mt-4 border-t border-line pt-4"
-            >
-              <SubmitButton
-                className="bg-stone-100 text-stone-700 shadow-none"
-                pendingText="正在退出…"
-              >
-                <LogOut className="size-4" />
-                退出登录
-              </SubmitButton>
-            </form>
+            <LogoutWithPushCleanup />
           </Card>
         </div>
       </div>

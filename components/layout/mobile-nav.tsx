@@ -26,7 +26,7 @@ const adminItems = [
 
 export function MobileNav({ profile }: { profile: Profile }) {
   const route = usePathname();
-  const pathname = route === "/design-preview" ? "/" : route;
+  const pathname = process.env.NODE_ENV === "development" && route === "/design-preview" ? "/" : route;
   const items = profile.role === "admin" ? adminItems : userItems;
   return (
     <nav className="mobile-nav fixed inset-x-0 bottom-0 z-50 border-t border-line/80 bg-milk/95 px-2 pb-[max(0.45rem,env(safe-area-inset-bottom))] pt-2 shadow-[0_-8px_30px_rgba(94,70,28,0.08)] backdrop-blur-xl md:hidden" aria-label="主要导航">
