@@ -3,6 +3,7 @@ import { ReportComposer } from "@/components/report/report-composer";
 import { SkyModeSelector } from "@/components/glass/sky";
 import { Card } from "@/components/ui/card";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { FeatureHero } from "@/components/feature-hero";
 import { PreviewJournal } from "./preview-journal";
 import { PageMotion } from "@/components/page-motion";
@@ -14,6 +15,8 @@ import type { Profile } from "@/types/database";
 const fixtureProfile: Profile = { id: "visual-fixture", nickname: "视觉预览", role: "user", avatar_url: null, created_at: "2026-10-03", updated_at: "2026-10-03" };
 
 export default async function DesignPreview({ searchParams }: { searchParams: Promise<{ viewport?: string; lab?: string }> }) {
+  // Keep the production 404 out of EdgeOne's static HTML output.
+  await connection();
   if (process.env.NODE_ENV !== "development") notFound();
   const { viewport, lab } = await searchParams;
   if (lab === "report") return <ReportComposer initialTodayReward={0} />;

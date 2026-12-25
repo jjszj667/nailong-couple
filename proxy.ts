@@ -14,6 +14,9 @@ class NoRealtimeTransport {
 }
 
 export async function proxy(request: NextRequest) {
+  if (process.env.NODE_ENV !== "development" && request.nextUrl.pathname === "/design-preview") {
+    return new NextResponse("Not Found", { status: 404, headers: { "Cache-Control": "no-store" } });
+  }
   if (!hasSupabaseEnv()) return NextResponse.next();
   if (!hasSupabaseAuthCookie(request.cookies.getAll())) {
     return NextResponse.next();
