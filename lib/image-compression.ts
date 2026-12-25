@@ -91,6 +91,7 @@ export async function compressImage(
   purpose: ImagePurpose,
   budget?: number,
 ): Promise<CompressedImage> {
+  if (budget !== undefined && budget <= 0) throw new Error("这组照片太大了，请分两次上传。");
   const normalized = await normalizeSourceImage(source);
   const config = IMAGE_COMPRESSION_CONFIG[purpose];
   const image = await decodeImage(normalized);
@@ -130,7 +131,7 @@ export async function compressImage(
   }
 
   if (!result) throw new Error("图片压缩失败，请换一张图片重试。");
-  if (budget && result.size > budget) throw new Error("这组照片太大了，请分两次上传。");
+  if (budget !== undefined && result.size > budget) throw new Error("这组照片太大了，请分两次上传。");
   if (result.size > maxUploadBytes) {
     throw new Error("图片不能超过 5MB。");
   }

@@ -92,6 +92,37 @@ try {
     });
     await context.close();
   }
+  await record("report dialog uses a single backdrop and requests GPS only on demand", async () => {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    observeConsole(page, results.browserErrors, results.driverWarnings);
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "mediaDevices", { value: undefined });
+      window.locationRequests = 0;
+      Object.defineProperty(navigator, "geolocation", { value: {
+        getCurrentPosition(success) {
+          window.locationRequests++;
+          success({ coords: { latitude: 0, longitude: 0, accuracy: 12 } });
+        },
+      } });
+    });
+    await page.goto(`${base}/design-preview?lab=report`, { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: "立即拍照报备" }).click();
+    const dialog = page.getByRole("dialog", { name: "拍照报备" });
+    await dialog.getByLabel("地点名称").waitFor();
+    assert.deepEqual(await dialog.evaluate(el => {
+      const backdrop = getComputedStyle(el, "::backdrop");
+      return [getComputedStyle(el).animationName, backdrop.backgroundColor, backdrop.backdropFilter];
+    }), ["none", "rgba(0, 0, 0, 0)", "none"]);
+    assert.match(await dialog.evaluate(el => getComputedStyle(el.firstElementChild).backdropFilter), /blur\(/);
+    assert.equal(await page.evaluate(() => window.locationRequests), 0);
+    await dialog.getByRole("button", { name: "使用定位" }).click();
+    await dialog.getByText(/将发送坐标/).waitFor();
+    assert.equal(await page.evaluate(() => window.locationRequests), 1);
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "detached" });
+    assert.equal(await page.evaluate(() => document.body.style.overflow), "");
+    await page.close();
+  });
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
   const page = await context.newPage();
   await page.goto(`${base}/design-preview?lab=1`, { waitUntil: "networkidle" });

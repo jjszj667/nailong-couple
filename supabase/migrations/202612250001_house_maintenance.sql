@@ -20,8 +20,28 @@ returns boolean language sql stable security definer set search_path = '' as $$
     and not exists (select from public.order_mystery_details where reveal_image_url = p_path)
 $$;
 
--- Read a partner's file only through a visible record. The folder must match
--- the uploader so that a reference alone cannot grant access to a different owner.
+-- A new reference must come from the editor's upload folder. Allow text edits
+-- to retain a photo previously supplied by the other person.
+create function public.guard_life_image_reference()
+returns trigger language plpgsql security invoker set search_path = '' as $$
+begin
+  if tg_op = 'UPDATE' and new.image_url is not distinct from old.image_url then
+    return new;
+  end if;
+  if auth.uid() is not null and new.image_url is not null
+     and split_part(new.image_url, '/', 1) <> auth.uid()::text then
+    raise exception 'INVALID_LIFE_IMAGE';
+  end if;
+  return new;
+end $$;
+
+create trigger places_guard_image before insert or update of image_url on public.places
+  for each row execute function public.guard_life_image_reference();
+create trigger wishes_guard_image before insert or update of image_url on public.wishes
+  for each row execute function public.guard_life_image_reference();
+
+-- Keep the record's original owner. For admin replacements, including existing
+-- photos, allow only the linked recipient and the correct kind of live record.
 alter policy life_images_authenticated_read on storage.objects using (
   bucket_id = 'life-images' and (
     (storage.foldername(name))[1] = auth.uid()::text
@@ -31,6 +51,23 @@ alter policy life_images_authenticated_read on storage.objects using (
       and p.created_by::text = split_part(objects.name,'/',1) and p.deleted_at is null)
     or exists (select from public.wishes w where w.image_url = objects.name
       and w.user_id::text = split_part(objects.name,'/',1))
+    or (
+      exists (
+        select from public.relationship_settings r
+        join public.profiles a on a.id = case
+          when r.partner_a_id = auth.uid() then r.partner_b_id
+          when r.partner_b_id = auth.uid() then r.partner_a_id end
+        where r.id and a.role = 'admin' and a.id::text = split_part(objects.name,'/',1)
+      ) and (
+        (split_part(objects.name,'/',2) = 'places' and exists (
+          select from public.places p where p.created_by = auth.uid()
+            and p.image_url = objects.name and p.deleted_at is null
+        ))
+        or (split_part(objects.name,'/',2) = 'wishes' and exists (
+          select from public.wishes w where w.user_id = auth.uid() and w.image_url = objects.name
+        ))
+      )
+    )
     or exists (select from public.product_mystery_details d where d.reveal_image_url = objects.name)
     or exists (select from public.order_mystery_details d where d.reveal_image_url = objects.name)
     or (public.is_admin() and created_at < now() - interval '1 day' and public.life_file_unused(name))
@@ -99,4 +136,5 @@ revoke all on function public.life_file_unused(text),public.purge_expired_house_
   public.save_house_product(uuid,boolean,jsonb,jsonb) from public,anon;
 grant execute on function public.life_file_unused(text),public.purge_expired_house_trash(),
   public.save_house_product(uuid,boolean,jsonb,jsonb) to authenticated;
+notify pgrst, 'reload schema';
 commit;

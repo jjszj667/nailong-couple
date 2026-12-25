@@ -200,7 +200,11 @@ html[data-motion="lite"] .nailong-art,html[data-motion="lite"] .mood-character,h
 .calendar-grid a:active { transform: scale(.96); }
 .coin-display:hover img { animation: coin-turn .6s var(--ease-out); }
 .progress-fill { transform-origin: left; animation: progress-grow .85s var(--ease-out) both; }
-dialog[open] { animation: dialog-in .3s var(--ease-out); } dialog::backdrop { background: #24242155; backdrop-filter: blur(5px); }
+dialog[open] { animation: dialog-in .3s var(--ease-out); }
+dialog::backdrop { background: #24242155; backdrop-filter: blur(5px); }
+/* The report panel animates its own full-screen overlay. */
+.report-dialog[open] { animation: none; }
+.report-dialog::backdrop { background: transparent; backdrop-filter: none; }
 [data-feature="product"] > section { gap: 20px; padding: 22px; }
 @keyframes coin-turn { from { transform: rotateY(0); } to { transform: rotateY(360deg); } }
 @keyframes progress-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }

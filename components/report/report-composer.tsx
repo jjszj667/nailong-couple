@@ -351,7 +351,7 @@ export function ReportComposer({
       {open && createPortal(<dialog
         ref={panel}
         aria-label="拍照报备"
-        className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none bg-transparent p-0 backdrop:bg-transparent"
+        className="report-dialog fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none bg-transparent p-0"
         onCancel={event => {
           event.preventDefault();
           if (!isPending) handleClose();
@@ -360,7 +360,6 @@ export function ReportComposer({
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
             transition={{ duration: 0.22 }}
             className="fixed inset-0 z-[70] flex items-end justify-center bg-black/65 p-0 backdrop-blur-md sm:items-center sm:p-4"
             data-glass-skip=""
@@ -368,7 +367,6 @@ export function ReportComposer({
             <motion.div
               initial={{ y: 48, scale: 0.96, opacity: 0 }}
               animate={{ y: 0, scale: 1, opacity: 1 }}
-              exit={{ y: 36, scale: 0.96, opacity: 0 }}
               transition={{ type: "spring", stiffness: 320, damping: 28 }}
               className="flex max-h-[94dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[30px] border border-white/50 bg-[#fffdf7] shadow-2xl sm:rounded-[30px]"
             >

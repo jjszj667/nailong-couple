@@ -1,4 +1,5 @@
 import { HomeOverview } from "@/components/home-overview";
+import { ReportComposer } from "@/components/report/report-composer";
 import { notFound } from "next/navigation";
 import { FeatureHero } from "@/components/feature-hero";
 import { PreviewJournal } from "./preview-journal";
@@ -13,6 +14,7 @@ const fixtureProfile: Profile = { id: "visual-fixture", nickname: "视觉预览"
 export default async function DesignPreview({ searchParams }: { searchParams: Promise<{ viewport?: string; lab?: string }> }) {
   if (process.env.NODE_ENV !== "development") notFound();
   const { viewport, lab } = await searchParams;
+  if (lab === "report") return <ReportComposer initialTodayReward={0} />;
   if (viewport === "mobile") return <div style={{ padding: 20 }}><p>手机视觉检查 · 390px</p><iframe title="390px 手机预览" src="/design-preview" style={{ width: 390, height: 850, border: "1px solid #ddd", marginTop: 12 }} /></div>;
   return (
     <div className="app-world min-h-screen pb-28 md:pb-10">

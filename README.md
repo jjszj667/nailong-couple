@@ -84,6 +84,8 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=你的-anon-key
 
 如果启用高德地图，在本地和部署平台分别配置 `NEXT_PUBLIC_AMAP_KEY`（浏览器 JS Key）、`AMAP_SECURITY_CODE`（仅服务端使用的安全码）和 `AMAP_WEB_SERVICE_KEY`（逆地理编码）。从旧版本升级时，把安全码迁移到服务端环境变量，移除旧的 `NEXT_PUBLIC_AMAP_SECURITY_CODE` 并重新构建。如果安全码曾经发布到浏览器，请在高德控制台更换。手动填写地点无需发送坐标。
 
+已启用地图的站点合入前，先确认生产环境已配置非空的 `AMAP_SECURITY_CODE`，再触发发布。新版代理不回退到公开变量，缺少安全码时，已登录的有效代理请求会返回 503。匿名请求返回 401 只能验证登录拦截。上线验收需分别检查登录后的地图加载、定位报备的地址解析和手填地点。报备默认手填，点击“使用定位”才请求坐标。
+
 ## 二、创建并初始化 Supabase
 
 1. 在 [Supabase](https://supabase.com/) 新建项目，妥善保存数据库密码。

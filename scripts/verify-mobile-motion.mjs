@@ -60,6 +60,11 @@ try {
         await page.waitForFunction(src => [...document.images].some(image => image.src === src && image.complete && image.naturalWidth === 512), await image.getAttribute("src").then(src => new URL(src, base).href));
       }
       assert.equal(new Set(await images.evaluateAll(nodes => nodes.map(node => node.getAttribute("src")))).size, 6);
+      // IntersectionObserver may run a frame after the last image is decoded.
+      await page.waitForFunction(() => {
+        const hero = document.querySelector(".hero-companion");
+        return hero?.getBoundingClientRect().bottom <= 0 && hero.dataset.awake === "false";
+      }, null, { timeout: 2500 });
       assert.equal(await hero.getAttribute("data-awake"), "false");
       const feature = page.locator('[data-feature="checkin"] .feature-character').first();
       await feature.scrollIntoViewIfNeeded();
@@ -85,7 +90,8 @@ try {
       });
       await record("reduced motion change stops live motion and automatic switching", async () => {
         await page.emulateMedia({ reducedMotion: "reduce" });
-        await page.waitForFunction(() => document.querySelector(".hero-companion")?.getAttribute("data-awake") === "false");
+        await page.waitForFunction(() => document.documentElement.dataset.motion === "lite" &&
+          document.querySelector(".hero-companion")?.getAttribute("data-awake") === "false", null, { timeout: 2500 });
         assert.equal(await hero.locator(".nailong-art").evaluate(el => getComputedStyle(el).animationName), "none");
         await page.emulateMedia({ reducedMotion: "no-preference" });
         await page.waitForFunction(() => document.querySelector(".hero-companion")?.getAttribute("data-awake") === "true");

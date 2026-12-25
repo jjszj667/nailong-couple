@@ -30,17 +30,25 @@ try {
       select (string_to_array($1,'/'))[1:array_length(string_to_array($1,'/'),1)-1]
     $$;
   `);
+  const notifications = [];
+  const stopListening = await db.listen("pgrst", payload => notifications.push(payload));
   for (const dir of ["migrations", "tests"]) {
     const root = "supabase/" + dir;
     for (const name of readdirSync(root).filter(n => n.endsWith(".sql")).sort()) {
+      notifications.length = 0;
       await db.exec(readFileSync(root + "/" + name, "utf8"));
+      if (name === "202612250001_house_maintenance.sql") {
+        assert.ok(notifications.includes("reload schema"), "missing PostgREST schema reload");
+      }
       console.log("PASS", name);
     }
   }
+  await stopListening();
   await db.exec(`
     grant usage on schema auth, storage to authenticated;
     grant select on all tables in schema public to authenticated;
-    grant select on storage.objects to authenticated;
+    grant select, insert on storage.objects to authenticated;
+    grant insert, update on public.places, public.wishes to authenticated;
     alter table storage.objects enable row level security;
     grant insert, update, delete on public.products, public.product_mystery_details to authenticated;
     insert into auth.users(id,email) values ('${admin}','a@example.test'), ('${partner}','b@example.test'), ('${other}','c@example.test');
@@ -99,6 +107,29 @@ try {
   await save(false, "mystery", { surprise_title: "title", surprise_content: "content" });
   assert.equal((await lookup()).name, "mystery");
   console.log("PASS product and mystery detail rollback");
+
+  await asUser(partner);
+  const place = await first("insert into places(created_by,visit_date,title,place_name) values ($1,current_date,'trip','park') returning id", [partner]);
+  const wish = await first("insert into wishes(user_id,title) values ($1,'gift') returning id", [partner]);
+  const placePath = admin + "/places/2026/12/p.jpg";
+  const wishPath = admin + "/wishes/2026/12/w.jpg";
+  const shared = async () => (await visible()).map(row => row.name).filter(path => path.startsWith(admin + "/")).sort();
+  await asUser(admin);
+  await db.query("insert into storage.objects(name,bucket_id) values ($1,'life-images'),($2,'life-images'),($3,'life-images')",
+    [placePath, wishPath, admin + "/places/2026/12/private.jpg"]);
+  assert.equal((await first("update places set image_url=$1 where id=$2 returning created_by", [placePath, place.id])).created_by, partner);
+  assert.equal((await first("update wishes set image_url=$1 where id=$2 returning user_id", [wishPath, wish.id])).user_id, partner);
+  await asUser(partner);
+  assert.deepEqual(await shared(), [placePath, wishPath]);
+  await first("update places set title='new title' where id=$1", [place.id]);
+  await assert.rejects(() => first("update places set image_url=$1 where id=$2", [admin + "/places/2026/12/private.jpg", place.id]), /INVALID_LIFE_IMAGE/);
+  await asUser(other);
+  assert.deepEqual(await visible(), []);
+  await assert.rejects(() => first("insert into wishes(user_id,title,image_url) values ($1,'other',$2)", [other, wishPath]), /INVALID_LIFE_IMAGE/);
+  await asUser(partner);
+  await first("update places set deleted_at=now() where id=$1", [place.id]);
+  assert.deepEqual(await shared(), [wishPath]);
+  console.log("PASS admin replacement photos, private paths, unrelated users and deleted places");
 } finally {
   await db.close();
 }
