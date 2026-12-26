@@ -282,6 +282,25 @@ try {
   assert.equal(targets.subscriptions[0].endpoint_hash, undefined);
   assert.equal(targets.bark_hint, undefined);
   assert.ok(targets.sealed_bark_url.startsWith("v1."));
+  assert.equal(targets.wechat_mode, "off");
+  assert.equal(targets.sealed_wechat_openid, null);
+  const sealedWechat = "v1.opaqueWechatIv.opaqueWechatBody.opaqueWechatTag";
+  await asUser(partner);
+  await db.query("update user_notification_channels set enabled=false, wechat_mode='day', sealed_wechat_openid=$1 where user_id=$2", [sealedWechat, partner]);
+  await asUser(other);
+  assert.equal((await first("select public.get_partner_push_targets() as t")).t.sealed_wechat_openid, undefined);
+  assert.equal((await db.query("select user_id from user_notification_channels")).rows.length, 0);
+  await asUser(admin);
+  const wechatOnly = (await first("select public.get_partner_push_targets() as t")).t;
+  assert.equal(wechatOnly.wechat_mode, "day");
+  assert.equal(wechatOnly.sealed_wechat_openid, sealedWechat);
+  assert.equal(wechatOnly.sealed_bark_url, null);
+  await asUser(partner);
+  await db.query("update user_notification_channels set enabled=true, wechat_mode='off' where user_id=$1", [partner]);
+  await asUser(admin);
+  const barkOnly = (await first("select public.get_partner_push_targets() as t")).t;
+  assert.equal(barkOnly.sealed_wechat_openid, null);
+  assert.equal(barkOnly.sealed_bark_url, targets.sealed_bark_url);
   // Partner cannot delete subscription without the server-only prune token!
   await assert.rejects(
     () => first("select public.prune_partner_push_subscription($1,'client-guessed-forged-token-12345')", [subRow.id]),

@@ -5,7 +5,8 @@ import { requireAdmin, requireUser, requireVerifiedAuth } from "@/lib/auth";
 import { calculateStreak, getAdminPartnerCheckinData, getUserOverview } from "@/lib/data";
 import { getCoupleContext, signStorageUrls } from "@/lib/couple-context";
 import { fetchAllExportRows, summarizeCouplePeriods } from "@/lib/couple-recap";
-import { getPublicVapidKey, isPushChannelConfigured } from "@/lib/push-notify";
+import { getPublicVapidKey, isPushChannelConfigured, unsealPushValue } from "@/lib/push-notify";
+import { hasWechatConfig, type WechatMode } from "@/lib/wechat-push";
 import { signedReportImages } from "@/lib/report-data";
 import {
   addDays,
@@ -989,7 +990,7 @@ export async function getProfileLifeData() {
       .maybeSingle(),
     supabase
       .from("user_notification_channels")
-      .select("bark_hint,enabled")
+      .select(hasWechatConfig() ? "bark_hint,enabled,sealed_wechat_openid,wechat_mode" : "bark_hint,enabled")
       .eq("user_id", profile.id)
       .maybeSingle(),
     supabase
@@ -1000,7 +1001,11 @@ export async function getProfileLifeData() {
   const channelRow =
     channelRes.error && isMissingReportSchemaError(channelRes.error)
       ? null
-      : (channelRes.data as { bark_hint?: string | null; enabled?: boolean } | null);
+      : (channelRes.data as { bark_hint?: string | null; enabled?: boolean;
+          sealed_wechat_openid?: string | null; wechat_mode?: WechatMode } | null);
+  const wechatMode = hasWechatConfig() && channelRow?.sealed_wechat_openid &&
+    unsealPushValue(channelRow.sealed_wechat_openid, `wechat:${profile.id}`)
+    ? channelRow.wechat_mode ?? "off" : null;
   const barkHint = channelRow?.enabled ? (channelRow.bark_hint ?? null) : null;
   const ownEndpointHashes =
     subsRes.error && isMissingReportSchemaError(subsRes.error)
@@ -1011,6 +1016,7 @@ export async function getProfileLifeData() {
     relationshipDays: relationshipDays(relationship?.start_date ?? null),
     wallet: walletRes.data as WalletBalance | null,
     barkHint,
+    wechatMode,
     ownEndpointHashes,
     pushConfigured: isPushChannelConfigured(),
     vapidPublicKey: getPublicVapidKey(),

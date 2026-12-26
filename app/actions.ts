@@ -1,6 +1,7 @@
 "use server";
 
 import { safeReturnTo } from "@/lib/url-safety";
+import { hasWechatConfig, sendWechatNotice } from "@/lib/wechat-push";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
@@ -156,10 +157,27 @@ type Client = Awaited<ReturnType<typeof createClient>>;
 
 function schedulePartnerPush(supabase: Client, payload: PushPayload) {
   try {
-    after(() => notifyLinkedPartner(supabase, payload));
+    after(() => notifyLinkedPartner(supabase, payload, sendWechatNotice));
   } catch {
-    void notifyLinkedPartner(supabase, payload);
+    void notifyLinkedPartner(supabase, payload, sendWechatNotice);
   }
+}
+
+export async function saveWechatModeAction(formData: FormData) {
+  const { profile } = await requireUser();
+  const mode = z.enum(["off", "day", "all"]).safeParse(formData.get("wechat_mode"));
+  const path = "/profile#wechat";
+  if (!mode.success || (mode.data !== "off" && (!hasWechatConfig() || !isPushChannelConfigured()))) {
+    redirect(target(path, "error", "微信提醒暂时不可用。"));
+  }
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("user_notification_channels")
+    .update({ wechat_mode: mode.data, updated_at: new Date().toISOString() })
+    .eq("user_id", profile.id).not("sealed_wechat_openid", "is", null)
+    .select("wechat_mode").maybeSingle();
+  if (error || !data) redirect(target(path, "error", "未能保存，请检查微信绑定。"));
+  revalidatePath("/profile");
+  redirect(target(path, "ok", mode.data === "off" ? "微信提醒已关闭。" : "微信提醒已更新。"));
 }
 
 async function currentImage(client: Client, table: "products" | "places" | "wishes", id?: string | null) {

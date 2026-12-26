@@ -19,7 +19,7 @@ import {
   UserRound,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { updateProfileAction } from "@/app/actions";
+import { saveWechatModeAction, updateProfileAction } from "@/app/actions";
 import { getProfileData } from "@/lib/data";
 import { getProfileLifeData } from "@/lib/life-data";
 import { Card } from "@/components/ui/card";
@@ -130,6 +130,26 @@ export default async function ProfilePage({
               <Bell className="size-5 text-nailong-deep" />
               <h2 className="font-black text-brown">桌面应用与离线提醒</h2>
             </div>
+            {life.wechatMode && (
+              <form id="wechat" action={saveWechatModeAction} className="mb-4 scroll-mt-24 rounded-2xl border border-line bg-white/80 p-3.5">
+                <fieldset>
+                  <legend className="text-sm font-bold text-brown">微信提醒</legend>
+                  <div className="mt-2 flex flex-wrap gap-1 rounded-2xl bg-stone-100 p-1">
+                    {([["all", "全天接收"], ["day", "夜间免打扰"], ["off", "关闭"]] as const).map(([value, label]) => (
+                      <label key={value} className="relative flex-1 cursor-pointer">
+                        <input className="peer sr-only" type="radio" name="wechat_mode" value={value}
+                          defaultChecked={life.wechatMode === value} />
+                        <span className="flex min-h-11 items-center justify-center whitespace-nowrap rounded-xl px-1 text-xs font-bold text-brown transition peer-checked:bg-white peer-checked:shadow-sm peer-focus-visible:ring-2 peer-focus-visible:ring-brown">
+                          {label}
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                  <p className="my-2.5 text-xs leading-5 text-muted">免打扰时段为北京时间 23:00–08:00</p>
+                </fieldset>
+                <SubmitButton className="w-full" pendingText="正在保存…">保存微信提醒</SubmitButton>
+              </form>
+            )}
             <PushSettingsCard
               vapidPublicKey={life.vapidPublicKey}
               pushConfigured={life.pushConfigured}

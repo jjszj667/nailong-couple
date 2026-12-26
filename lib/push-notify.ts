@@ -10,6 +10,7 @@ import {
   randomBytes,
 } from "node:crypto";
 import type { createClient } from "@/lib/supabase/server";
+import type { sendWechatNotice, WechatMode } from "@/lib/wechat-push";
 
 type SupabaseServerClient = Awaited<ReturnType<typeof createClient>>;
 
@@ -319,6 +320,7 @@ async function sendBarkNotification(barkBaseUrl: string, payload: PushPayload): 
 export async function notifyLinkedPartner(
   supabase: SupabaseServerClient,
   payload: PushPayload,
+  sendWechat: typeof sendWechatNotice,
 ): Promise<void> {
   try {
     if (!isPushChannelConfigured()) return;
@@ -328,11 +330,19 @@ export async function notifyLinkedPartner(
       partner_id?: string | null;
       subscriptions?: SealedPushSubscriptionRow[];
       sealed_bark_url?: string | null;
+      sealed_wechat_openid?: string | null;
+      wechat_mode?: WechatMode;
     };
     const partnerId = targets.partner_id;
     if (!partnerId) return;
 
     const tasks: Promise<unknown>[] = [];
+
+    if (targets.sealed_wechat_openid && payload.tag &&
+        (targets.wechat_mode === "day" || targets.wechat_mode === "all")) {
+      const openid = unsealPushValue(targets.sealed_wechat_openid, `wechat:${partnerId}`);
+      if (openid) tasks.push(sendWechat(openid, payload.tag, targets.wechat_mode));
+    }
 
     for (const row of (targets.subscriptions ?? []).slice(0, 5)) {
       const rawJson = unsealPushValue(row.sealed_target, `push-sub:${partnerId}`);
